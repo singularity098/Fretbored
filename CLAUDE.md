@@ -212,9 +212,13 @@ node tests/pwa.browser.js      # installable app: installability, precache list,
 
 ## Workflow and deployment
 
-- Work on the session's assigned branch, then push the same commits to `main` too:
-  `git push origin <branch>` and `git push origin <branch>:main`. Pushing to `main` triggers the
-  GitHub Pages rebuild (about a minute). The owner approved pushing to `main`.
+- **Commit and push directly to `main`.** Don't create feature branches or open pull requests
+  unless the owner asks for one.
+- Claude Code setups (the web version especially) may create their own working branch for the
+  session. Even then, don't use that branch: commit on `main` and push `main`
+  (`git push origin HEAD:main`). Don't push the session branch.
+- This is a solo project: branches and PRs add very little here and create unwanted overhead.
+- Pushing to `main` triggers the GitHub Pages rebuild (about a minute).
 - Commit messages explain why, not just what.
 - The owner tests on a phone; after UI or audio changes tell them what to check and remind them
   to hard-refresh.
