@@ -23,7 +23,7 @@ if (!chromium) {
 const root = path.join(__dirname, '..');
 const outDir = path.join(root, 'docs', 'screenshots');
 const url = 'file://' + path.join(root, 'index.html');
-const TABS = ['scales', 'chords', 'arpeggios', 'trainer', 'circle', 'tuner', 'metronome'];
+const TABS = ['scales', 'chords', 'arpeggios', 'circle', 'trainer', 'tuner', 'metronome'];
 const PHONE_TABS = ['scales', 'chords', 'arpeggios', 'metronome'];
 const only = process.argv.slice(2);
 const wanted = (tab) => !only.length || only.includes(tab);

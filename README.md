@@ -22,8 +22,8 @@ Guitar scales, chords, circle of fifths and a precise metronome — in the brows
 | Chords | Arpeggios |
 | --- | --- |
 | ![Chords tab](docs/screenshots/desktop-chords.png) | ![Arpeggios tab](docs/screenshots/desktop-arpeggios.png) |
-| **Trainer** | **Circle of Fifths** |
-| ![Trainer tab](docs/screenshots/desktop-trainer.png) | ![Circle of Fifths tab](docs/screenshots/desktop-circle.png) |
+| **Circle of Fifths** | **Trainer** |
+| ![Circle of Fifths tab](docs/screenshots/desktop-circle.png) | ![Trainer tab](docs/screenshots/desktop-trainer.png) |
 | **Tuner** | **Metronome** |
 | ![Tuner tab](docs/screenshots/desktop-tuner.png) | ![Metronome tab](docs/screenshots/desktop-metronome.png) |
 

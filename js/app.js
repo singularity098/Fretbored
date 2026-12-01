@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const FS = (window.FS = window.FS || {});
-  const TABS = ['scales', 'chords', 'arpeggios', 'trainer', 'circle', 'tuner', 'metronome'];
+  const TABS = ['scales', 'chords', 'arpeggios', 'circle', 'trainer', 'tuner', 'metronome'];
   const inited = {};
 
   // App colour themes (the palettes live in style.css as [data-theme=…]). Swatch: background,

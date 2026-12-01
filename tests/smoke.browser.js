@@ -99,11 +99,35 @@ function settingsHelpers(page) {
     const P = `[${name}]`;
 
     // Layout: tab order, and the fretboard is the first section wherever it appears.
-    check(`${P} tab order`, await page.$$eval('[role="tab"]', (t) => t.map((x) => x.dataset.tab).join(' ')), 'scales chords arpeggios trainer circle tuner metronome');
+    check(`${P} tab order`, await page.$$eval('[role="tab"]', (t) => t.map((x) => x.dataset.tab).join(' ')), 'scales chords arpeggios circle trainer tuner metronome');
     for (const tab of ['scales', 'chords', 'arpeggios', 'trainer']) {
       await page.click(`#tab-${tab}`);
       await page.waitForTimeout(150);
       check(`${P} ${tab}: fretboard is the first section`, String(await page.$eval(`#panel-${tab}`, (p) => p.firstElementChild.classList.contains('board-card'))), 'true');
+    }
+    // Desktop only: the fretboard sticks under the top bar with the play bar right under it; phones keep the
+    // bar pinned to the bottom of the screen and the board scrolls with the page.
+    for (const tab of ['scales', 'chords', 'arpeggios', 'trainer']) {
+      await page.click(`#tab-${tab}`);
+      await page.waitForTimeout(150);
+      await page.evaluate(() => window.scrollTo(0, 400));
+      await page.waitForTimeout(150);
+      const r = await page.evaluate((tab) => {
+        const p = document.getElementById(`panel-${tab}`);
+        const board = p.querySelector('.board-card').getBoundingClientRect();
+        const topbar = document.querySelector('.topbar').getBoundingClientRect().bottom;
+        const bar = document.querySelector('.now-bar.show');
+        const b = bar && bar.getBoundingClientRect();
+        return {
+          pinned: Math.round(board.top - topbar) === 10,
+          bar: !b ? 'none' : Math.round(b.top - board.bottom) === 10 ? 'under board' : Math.round(b.bottom) === innerHeight ? 'bottom' : `at ${Math.round(b.top)}`,
+        };
+      }, tab);
+      const want = name === 'desktop'
+        ? { pinned: true, bar: tab === 'trainer' ? 'none' : 'under board' }
+        : { pinned: false, bar: tab === 'trainer' ? 'none' : 'bottom' };
+      check(`${P} ${tab}: board pinned / play bar placement when scrolled`, JSON.stringify(r), JSON.stringify(want));
+      await page.evaluate(() => window.scrollTo(0, 0));
     }
     await page.click('#tab-scales');
     await page.waitForTimeout(150);
@@ -204,8 +228,8 @@ function settingsHelpers(page) {
       await swipe('#panel-scales .hero', 160);
       check(`${P} swipe right on the first tab stays`, `${await tab()} ${await shift('scales')}`, 'scales 0');
       await page.click('#tab-circle');
-      await swipe('#panel-circle .circle-card', -160);
-      check(`${P} swipe left from Circle → Tuner`, await tab(), 'tuner');
+      await swipe('#panel-circle .circle-card', 160); // right, so the Trainer isn't started early (its answer timing)
+      check(`${P} swipe right from Circle → Arpeggios`, await tab(), 'arpeggios');
       await page.click('#tab-scales');
       await page.waitForTimeout(150);
       await swipe('#panel-scales .fretboard-scroll', -160);

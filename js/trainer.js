@@ -274,6 +274,7 @@
 
     // The fretboard is always the first section on a tab (owner's layout rule).
     panel.prepend(panel.querySelector('.board-card'));
+    FS.pinBoard(panel); // desktop: the board stays under the top bar while scrolling
     const board = new FS.Fretboard(fbHost, { onToggle: tapCell, onRoot: tapCell });
 
     /* ---------------------------------------------------------------- Questions */
