@@ -113,8 +113,9 @@ with user-visible changes — the owner asked for that.
   the .deb and the bare binary). Needs
   `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev` (+ `patchelf file` for bundles; in cloud sessions
   `apt-get update` first). `.github/workflows/desktop.yml` builds on Ubuntu 22.04 and uploads
-  `Fretbored-<version>-x86_64.AppImage` (owner's naming: `<App>-<version>-<platform>-<arch>.<ext>`, platform
-  dropped for an AppImage; version from `tauri.conf.json`); release on a `v*` tag.
+  `Fretbored-<version>-linux-x86_64.AppImage` as the artifact `Fretbored-<version>-linux-x86_64` (owner's naming:
+  `<App>-<version>-<platform>-<arch>.<ext>`, AppImages included since 2026-12-01; version from `tauri.conf.json`);
+  release on a `v*` tag.
 - **Version trap:** `Cargo.lock` pins tauri-macros 2.6.3 / tauri-build+codegen 2.7.6 — tauri-macros 2.8
   emits `Error::UnexpectedMenuKind`, which tauri 2.11.x doesn't have, so `cargo update` breaks the build.
 - Smoke-check under Xvfb: `xvfb-run -a ./target/release/fretbored`, screenshot with ImageMagick

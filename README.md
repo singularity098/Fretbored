@@ -58,7 +58,7 @@ time you open the app.
 
 Fretbored also comes as a native Linux app (built with [Tauri](https://tauri.app)) — the same app as
 the website, in its own window, no browser needed. Each build on GitHub
-(**Actions → Desktop app**, or a release) produces one file, `Fretbored-<version>-x86_64.AppImage`:
+(**Actions → Desktop app**, or a release) produces one file, `Fretbored-<version>-linux-x86_64.AppImage`:
 self-contained — `chmod +x` it and run it.
 
 The tuner can use the microphone in the desktop app too. The window remembers its size, position,
