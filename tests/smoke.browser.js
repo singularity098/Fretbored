@@ -644,10 +644,22 @@ function settingsHelpers(page) {
     // Tuner: fake mic plays A2 +8 cents.
     await page.click('#tab-tuner');
     await page.waitForTimeout(250);
+    check(`${P} tuner: start label (no emoji)`, (await page.textContent('.tn-start')).trim(), 'Start tuner');
+    check(`${P} tuner: mic picker defaults to system`, await page.$eval('.tn-mic', (s) => `${s.value}|${s.options[0].textContent}`), '|System default');
     await page.click('.tn-start');
     await page.waitForTimeout(2000);
     check(`${P} tuner: note`, (await page.textContent('.tn-note')).trim(), 'A2');
     check(`${P} tuner: cents`, (await page.textContent('.tn-cents')).trim(), /^\+(7\.[5-9]|8\.[0-5]) ¢$/);
+    check(`${P} tuner: stop label`, (await page.textContent('.tn-start')).trim(), 'Stop');
+    check(`${P} tuner: mic picker lists the microphone`, await page.$eval('.tn-mic', (s) => s.options.length > 1), true);
+    // Picking a microphone saves it and restarts the tuner with it.
+    const micId = await page.$eval('.tn-mic', (s) => s.options[1].value);
+    await page.selectOption('.tn-mic', micId);
+    await page.waitForTimeout(1500);
+    check(`${P} tuner: chosen mic saved`, await page.evaluate(() => FS.settings.tuner.mic), micId);
+    check(`${P} tuner: still detects with chosen mic`, (await page.textContent('.tn-note')).trim(), 'A2');
+    await page.selectOption('.tn-mic', '');
+    await page.waitForTimeout(300);
     await shot('tuner');
     await page.click('#tab-scales');
     await page.waitForTimeout(150);

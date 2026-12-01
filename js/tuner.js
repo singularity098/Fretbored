@@ -101,7 +101,34 @@
     const micMsg = h('p', { class: 'muted small center tn-msg' });
 
     const stringRow = h('div', { class: 'tn-strings', role: 'group', 'aria-label': 'Strings' });
-    const refBtn = h('button', { class: 'btn ghost small', onclick: () => playReference(), title: 'Play the target note' }, '♪ Reference tone');
+    const refBtn = h('button', { class: 'btn ghost small', onclick: () => playReference(), title: 'Play the target note' }, 'Reference tone');
+
+    // Microphone picker: the system default unless one is chosen. Device names only appear once
+    // the page may use the microphone, so the list is refreshed after the tuner starts.
+    const micSel = h('select', { class: 'tn-mic', 'aria-label': 'Microphone', onchange: () => {
+      st.mic = micSel.value;
+      FS.save();
+      if (eng.running) { stop(); start(); }
+    } });
+    const micField = h('div', { class: 'tn-mic-field' }, h('h3', { class: 'section-title' }, 'Microphone'), micSel);
+    const md = navigator.mediaDevices;
+    micField.hidden = !(md && md.enumerateDevices);
+    async function listMics() {
+      if (micField.hidden) return;
+      let mics = [];
+      try {
+        mics = (await md.enumerateDevices()).filter((d) => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default');
+      } catch (e) {
+        /* no list: only the default */
+      }
+      const opts = [h('option', { value: '' }, 'System default')];
+      mics.forEach((d, i) => opts.push(h('option', { value: d.deviceId }, d.label || `Microphone ${i + 1}`)));
+      if (st.mic && !mics.some((d) => d.deviceId === st.mic)) opts.push(h('option', { value: st.mic }, 'Chosen microphone (not connected)'));
+      micSel.replaceChildren(...opts);
+      micSel.value = st.mic;
+    }
+    if (!micField.hidden) md.addEventListener('devicechange', listMics);
+    listMics();
 
     const field = (label, ...ctl) => h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), ...ctl);
 
@@ -121,6 +148,7 @@
           modeSeg,
           h('h3', { class: 'section-title' }, 'Tune to'),
           targetSeg,
+          micField,
           h('h3', { class: 'section-title' }, 'Calibration'),
           h('div', { class: 'inline wrap gap-lg' }, field('Reference A4', a4Stepper), field('Sensitivity', sens)),
           h('p', { class: 'muted small' }, 'Raise sensitivity in a quiet room or for a quiet instrument; lower it if background noise makes the reading jump. Audio is analysed on your device and never leaves it.')
@@ -161,10 +189,16 @@
         micMsg.textContent = 'This browser can’t access the microphone here. The tuner needs a secure page (https).';
         return;
       }
+      const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
       try {
-        eng.stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-        });
+        try {
+          eng.stream = await navigator.mediaDevices.getUserMedia({ audio: st.mic ? { ...audio, deviceId: { exact: st.mic } } : audio });
+        } catch (e) {
+          // The chosen microphone is unplugged: fall back to the system default.
+          if (!st.mic || (e && e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError')) throw e;
+          eng.stream = await navigator.mediaDevices.getUserMedia({ audio });
+          micMsg.textContent = 'The chosen microphone isn’t connected — using the system default.';
+        }
       } catch (e) {
         const name = e && e.name;
         micMsg.textContent =
@@ -190,6 +224,7 @@
         eng.wake = null;
       }
       renderControls();
+      listMics();
       eng.raf = requestAnimationFrame(frame);
     }
 
@@ -372,7 +407,7 @@
       sens.value = st.sensitivity;
       needleView.hidden = st.mode !== 'needle';
       strobeView.hidden = st.mode !== 'strobe';
-      startBtn.innerHTML = eng.running ? '■ Stop' : '🎤 Start tuner';
+      startBtn.textContent = eng.running ? 'Stop' : 'Start tuner';
       startBtn.classList.toggle('running', eng.running);
       renderStrings();
       if (eng.running) configureAnalyser();

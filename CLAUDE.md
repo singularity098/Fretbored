@@ -44,29 +44,57 @@ with user-visible changes — the owner asked for that.
   build.rs runs), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
   web folder must be added to `WEB` in `build.rs`. No JS changes are needed for the desktop: the page
   loads from `tauri://localhost`, so `setupPwa` skips the manifest/service worker like on `file://`.
+- **Title bar (native, `titlebar` module in `main.rs`):** the window is `decorations: false`; a 32px GTK `EventBox`
+  is packed at the top of the window's `default_vbox()`, above the web view — so the page's scrollbar ends below
+  it (an in-page bar always had the page scrollbar running up past the close button, whatever the CSS). Only
+  minimise/maximise/close (no app name — owner: redundant with the header), icons drawn with cairo in the CSS
+  colour. Colours: a `CssProvider` fed by the `titlebar_colors` command (desktop.js sends `--bg`, `--text`,
+  `--text-2`, `--surface-2`, `--border` at load and when `<html data-theme>` changes; values are filtered to plain
+  colour characters) — also sets the web view's background colour; the last colours are kept in window.json so the
+  next launch starts with them. Move starts after 4 px of drag (starting `begin_move_drag` on the press handed
+  the pointer to the WM, and a double-click — maximise — never arrived). Its top 5 px / corners call
+  `begin_resize_drag` themselves (tao's frameless-window edge resizing still covers the other edges; the old
+  in-page bar started a move there instead). Close → `window.__fbClose()` in the page (flushes the save) with a
+  1.5 s fallback close.
 - **`src/desktop.js`** (injected via `initialization_script`, web files untouched; `main.rs` prepends
-  `window.__FB_DESKTOP = { settingsFile, settingsPath }`):
-  - Custom title bar — the window is `decorations: false`; a 32px themed bar with only minimise/maximise/close
-    (no app name — owner: redundant with the header) and drag / double-click-maximise, calling the `window_control`
-    command through `__TAURI_INTERNALS__.invoke`; shifts the sticky `.topbar` / `.met-main` down by 32px. Tao
-    supplies edge-resizing for undecorated windows.
-  - Themed classic `::-webkit-scrollbar`s with `html::-webkit-scrollbar-track { margin-top: 32px }` — GTK's overlay
-    scrollbar used to run up over the close button. Also drops the `.topbar` backdrop-filter (WebKitGTK re-blurs
+  `window.__FB_DESKTOP = { settingsFile, settingsPath, zoom, wayland, waylandAvailable, waylandFailed }`):
+  - Themed classic `::-webkit-scrollbar`s. Also drops the `.topbar` backdrop-filter (WebKitGTK re-blurs
     it every scrolled frame → choppy scrolling).
   - Wheel scrolling: a wheel notch (wheelDelta multiple of 120; WebKitGTK scrolls only 71 px) is taken over and
     glides 2× as far (exponential easing, accumulates notches, picks the nearest scrollable ancestor, never the
     page behind an open dialog). Touchpads/hi-res wheels, Ctrl and Shift keep the native behaviour.
+  - Zoom: Ctrl +/=/−/0 and Ctrl+wheel (touchpad pinch deltas accumulated) step through browser zoom levels and call
+    `set_zoom` (WebKit zoom level, saved in window.json, re-applied at launch); a toast shows the level.
+  - Settings → "Desktop app" section (only when `WAYLAND_DISPLAY` is set): the Native Wayland switch (see below).
   - Settings file: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to
-    `settings_write` → `~/.config/fretbored/settings.json` (`$XDG_CONFIG_HOME`), in the Backup-export format
-    (`{app, format, exported, settings}`), written atomically (symlinked file followed). At launch the file
+    `settings_write` → `~/.config/fretbored/settings.json.gz` (`$XDG_CONFIG_HOME`; gzip via the `flate2` crate,
+    already in Cargo.lock), in the Backup-export format (`{app, format, exported, settings}`), written atomically
+    (symlinked file followed). An older plain `settings.json` is read when there's no .gz and deleted after the
+    first .gz write. At launch the file
     overrides localStorage (once per run — `sessionStorage['fb-file-loaded']` — so a reload doesn't bring back the
     stale embedded copy); with no file, localStorage is copied into it. On window focus `main.rs` compares the
     file's mtime and calls `__fbSettingsChanged(text)`, which loads a changed file and reloads (freezing the page's
     own save-on-unload). Meant for syncing the folder between machines / a future Android app; newest save wins.
 - **Window state:** `~/.local/state/fretbored/window.json` (`$XDG_STATE_HOME`, kept out of the synced config
-  folder) — logical size, position and maximised flag, recorded on move/resize while not maximised/minimised and
-  saved on close. The window is built hidden, restored, then shown; a position off every monitor is ignored.
-  Wayland never gives apps their position, so there only size + maximised are restored. Minimised is not restored.
+  folder) — logical size, position, maximised flag, zoom, the Wayland choice and title-bar colours. Geometry is
+  recorded 400 ms after the last move/resize (debounced) and only while not maximised/minimised: GTK reports the
+  maximised size before the maximised state, so recording at once saved the full-screen size as the normal size
+  (un-maximising after a relaunch stayed full size). A saved maximised window whose "normal" size covers the
+  monitor (written by that bug) falls back to the default size. Saved on close. The window is built hidden,
+  restored, then shown; a position off every monitor is ignored. Wayland never gives apps their position, so there
+  only size + maximised are restored. Minimised is not restored.
+- **X11 vs Wayland:** the AppImage's GTK hook (linuxdeploy-plugin-gtk) exports `GDK_BACKEND=x11`, so by default the
+  app runs through XWayland, where WebKitGTK animates on a ~60 fps timer (owner on a 120 Hz screen: scrolling and
+  the metronome's moving light looked 60 Hz) and vertical resizes flicker. The opt-in "Native Wayland" setting
+  (`set_wayland`, window.json `wayland`) makes `choose_backend()` set `GDK_BACKEND=wayland` before GTK starts.
+  Crash guard: it writes `wayland-starting` in the state folder first and the page's `page_ready` call deletes it;
+  if the marker is still there at the next launch, that launch goes back to X11, turns the setting off and the page
+  shows a toast. Untested on a real Wayland session here (only the fallback was tested, with a bogus
+  `WAYLAND_DISPLAY`) — ask the owner. Making it the default needs their confirmation that it works.
+- Microphone list for the tuner's picker: WebKitGTK asks permission for `enumerateDevices` labels
+  (`DeviceInfoPermissionRequest`) — granted along with `UserMediaPermissionRequest`.
+- Testing the window under Xvfb: run `openbox` too (apt) or maximise/move/resize do nothing; `xdotool` drags need
+  small `mousemove_relative` steps with short sleeps, a single jump doesn't start a drag.
 - **Cursor:** the AppImage's GTK hook can leave GTK on Adwaita 24 px; `match_desktop_cursor` applies
   `XCURSOR_THEME` / `XCURSOR_SIZE` when GTK still has the default (owner saw a smaller pointer; not verified here).
 - **Sound in the AppImage:** WebKitGTK's Web Audio needs GStreamer, which an AppImage doesn't carry unless `bundle.linux.appimage.bundleMediaFramework` is true (set) — the CI workflow installs the gstreamer packages for that. `main.rs` also turns off the media-playback user-gesture requirement. Not testable on real hardware in the cloud container — ask the owner to verify on device (a pulseaudio null sink + `module-sine-source` under Xvfb does exercise playback and the tuner).

@@ -1,8 +1,9 @@
 // Desktop-only additions, injected by main.rs before the page loads (the web app itself is
-// unchanged): the custom title bar, faster smooth wheel scrolling, styling WebKitGTK needs, and
-// keeping the settings in a plain file (~/.config/fretbored/settings.json) instead of only in
-// the web view's localStorage. main.rs sets window.__FB_DESKTOP = { settingsFile, settingsPath }
-// just before this script.
+// unchanged): the theme colours for the native title bar, faster smooth wheel scrolling, zoom
+// keys, styling WebKitGTK needs, desktop-only settings, and keeping the settings in a file
+// (~/.config/fretbored/settings.json.gz) instead of only in the web view's localStorage.
+// main.rs sets window.__FB_DESKTOP = { settingsFile, settingsPath, zoom, wayland,
+// waylandAvailable, waylandFailed } just before this script.
 (function () {
   'use strict';
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args);
@@ -85,12 +86,13 @@
     location.reload();
   };
 
-  // Our close button: let the app flush a pending save first (store.js saves on pagehide).
-  async function closeWindow() {
+  // The title bar's close button (main.rs): let the app flush a pending save first (store.js
+  // saves on pagehide), then close.
+  window.__fbClose = async function () {
     window.dispatchEvent(new Event('pagehide'));
     await Promise.race([pending, new Promise((r) => setTimeout(r, 800))]);
     invoke('window_control', { action: 'close' });
-  }
+  };
 
   /* ---------------------------------------------------------------- Wheel scrolling */
 
@@ -161,57 +163,82 @@
   window.addEventListener('keydown', stopAll, true);
   window.addEventListener('mousedown', stopAll, true);
 
-  /* ---------------------------------------------------------------- Title bar + styles */
+  /* ---------------------------------------------------------------- Zoom */
+
+  // Ctrl + / Ctrl − / Ctrl 0 and Ctrl+wheel, in the steps browsers use. main.rs applies the
+  // level to the web view and keeps it for the next launch.
+  const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  let zoom = typeof D.zoom === 'number' ? D.zoom : 1;
+  function setZoom(dir) {
+    let next = 1;
+    if (dir > 0) next = ZOOMS.find((z) => z > zoom + 0.001) || ZOOMS[ZOOMS.length - 1];
+    else if (dir < 0) next = [...ZOOMS].reverse().find((z) => z < zoom - 0.001) || ZOOMS[0];
+    if (next === zoom && dir) return;
+    zoom = next;
+    invoke('set_zoom', { level: zoom });
+    if (window.FS && FS.toast) FS.toast(`Zoom ${Math.round(zoom * 100)}%`);
+  }
+  window.addEventListener('keydown', (e) => {
+    if (!e.ctrlKey || e.altKey || e.metaKey) return;
+    const k = e.key;
+    const dir = k === '+' || k === '=' ? 1 : k === '-' || k === '_' ? -1 : k === '0' ? 0 : null;
+    if (dir === null) return;
+    e.preventDefault();
+    setZoom(dir);
+  }, true);
+  let pinch = 0; // touchpad pinches arrive as many small Ctrl+wheel events
+  window.addEventListener('wheel', (e) => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const notch = e.deltaMode !== 0 || (e.wheelDeltaY && e.wheelDeltaY % 120 === 0);
+    pinch += notch ? Math.sign(e.deltaY) * 100 : e.deltaY;
+    if (Math.abs(pinch) >= 50) {
+      setZoom(pinch < 0 ? 1 : -1);
+      pinch = 0;
+    }
+  }, { passive: false, capture: true });
+
+  /* ---------------------------------------------------------------- Styles + title bar colours */
 
   function build() {
     const css = document.createElement('style');
     css.textContent = `
-      .tb { position: fixed; top: 0; left: 0; right: 0; height: 32px; z-index: 100000; display: flex;
-        align-items: center; justify-content: space-between; background: var(--bg); color: var(--muted, #9aa);
-        border-bottom: 1px solid var(--border, rgba(255,255,255,.08));
-        user-select: none; -webkit-user-select: none; }
-      .tb-drag { flex: 1; height: 100%; }
-      .tb-btns { display: flex; height: 100%; }
-      .tb-btn { width: 44px; height: 100%; border: 0; background: transparent; color: inherit; cursor: pointer;
-        display: grid; place-items: center; padding: 0; }
-      .tb-btn:hover { background: var(--surface-2, rgba(255,255,255,.1)); color: var(--text); }
-      .tb-btn.tb-close:hover { background: #e5484d; color: #fff; }
-      .tb-btn svg { width: 12px; height: 12px; stroke: currentColor; fill: none; stroke-width: 1.4; }
-      body { padding-top: 32px; }
-      .topbar { top: 32px !important; }
-      .met-main { top: 116px !important; }
-      @media (max-width: 400px) { .tb-btn { width: 38px; } }
       /* WebKitGTK re-blurs the page under the sticky header on every scrolled frame, which makes
          scrolling stutter; the desktop app uses the solid header the phone layout already has. */
       .topbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--bg) !important; }
       dialog::backdrop { backdrop-filter: none !important; }
-      /* Classic (non-overlay) scrollbars in the theme's colours. They take their own space, so
-         the page's scrollbar ends beside the title bar instead of over the close button, and its
-         track starts below the bar. */
+      /* Classic (non-overlay) scrollbars in the theme's colours. */
       ::-webkit-scrollbar { width: 12px; height: 12px; background: transparent; }
       ::-webkit-scrollbar-thumb { background: var(--surface-3, #444); border-radius: 6px;
         border: 3px solid transparent; background-clip: padding-box; min-height: 40px; }
       ::-webkit-scrollbar-thumb:hover { background: var(--text-3, #777); background-clip: padding-box; }
       ::-webkit-scrollbar-corner { background: transparent; }
-      html::-webkit-scrollbar-track { margin-top: 32px; }
       .tabs::-webkit-scrollbar { display: none; }`;
     document.head.appendChild(css);
-    const bar = document.createElement('div');
-    bar.className = 'tb';
-    bar.innerHTML = `<div class="tb-drag"></div><div class="tb-btns">
-      <button class="tb-btn" data-a="minimize" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
-      <button class="tb-btn" data-a="maximize" aria-label="Maximize"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9"/></svg></button>
-      <button class="tb-btn tb-close" data-a="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M1.5 1.5l9 9M10.5 1.5l-9 9"/></svg></button></div>`;
-    document.body.prepend(bar);
-    bar.querySelector('.tb-drag').addEventListener('mousedown', (e) => {
-      if (e.button !== 0) return;
-      invoke('window_control', { action: e.detail === 2 ? 'maximize' : 'drag' });
-    });
-    bar.querySelectorAll('.tb-btn').forEach((b) =>
-      b.addEventListener('click', () => (b.dataset.a === 'close' ? closeWindow() : invoke('window_control', { action: b.dataset.a }))));
+    sendColors();
+    // The theme is the data-theme attribute on <html> (app.js).
+    new MutationObserver(sendColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
+
+  let lastColors = '';
+  function sendColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name) => cs.getPropertyValue(name).trim();
+    const colors = { bg: v('--bg'), text: v('--text'), muted: v('--text-2'), hover: v('--surface-2'), border: v('--border') };
+    const key = JSON.stringify(colors);
+    if (key === lastColors || !colors.bg) return;
+    lastColors = key;
+    invoke('titlebar_colors', { colors });
+  }
+
+  /* ---------------------------------------------------------------- Desktop settings */
+
+  window.addEventListener('load', () => {
+    invoke('page_ready'); // a native-Wayland launch works (see choose_backend in main.rs)
+    if (D.waylandFailed && window.FS && FS.toast) FS.toast('Native Wayland didn’t start last time — back to X11.');
+  });
 
   // Say where the settings live, under Settings → Backup.
   window.addEventListener('load', () => {
@@ -220,7 +247,30 @@
     if (!backup || !D.settingsPath) return;
     const p = document.createElement('p');
     p.className = 'muted small';
-    p.textContent = `Desktop app: settings are saved to ${D.settingsPath} — sync that folder to share them between computers.`;
+    p.textContent = `Desktop app: settings are saved to ${D.settingsPath} (gzip-compressed JSON; zcat shows it) — sync that folder to share them between computers.`;
     (backup.querySelector('.controls') || backup).appendChild(p);
+
+    // Native Wayland (only offered on a Wayland desktop): smoother, follows the screen's
+    // refresh rate. The AppImage starts on X11 unless this is on.
+    if (!D.waylandAvailable) return;
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.checked = !!D.wayland;
+    box.addEventListener('change', () => {
+      invoke('set_wayland', { on: box.checked });
+      if (window.FS && FS.toast) FS.toast('Restart Fretbored to apply.');
+    });
+    const label = document.createElement('label');
+    label.className = 'field switch-field';
+    label.innerHTML = '<span class="field-label">Native Wayland</span><span class="switch"><span class="slider"></span></span>';
+    label.querySelector('.switch').prepend(box);
+    const note = document.createElement('p');
+    note.className = 'muted small';
+    note.textContent = 'Smoother animation and scrolling at your screen’s full refresh rate. Takes effect after a restart; if it fails to start, the app goes back to X11 by itself.';
+    const sec = document.createElement('section');
+    sec.className = 'settings-section';
+    sec.innerHTML = '<h3 class="section-title">Desktop app</h3>';
+    sec.append(label, note);
+    backup.after(sec);
   });
 })();

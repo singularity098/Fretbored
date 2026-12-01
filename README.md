@@ -9,7 +9,7 @@ Guitar scales, chords, circle of fifths and a precise metronome — in the brows
 - **Arpeggios**: arpeggio shapes for every chord type — the five CAGED positions or sweep-picking shapes (6/5/4/3-string) — shown on the fretboard and as tablature, with up/down playback from slow up to “max shred” (20 notes a second). Tap notes on the fretboard to build your own shape and the arpeggio is identified that follows along in the tab.
 - **Circle of Fifths**: pick a key and mode to see diatonic chords with Roman numerals, key signature and related keys.
 - **Trainer**: fretboard note games — name the highlighted note, or find every place a note occurs — with fret/string practice areas, naturals-only, answer timing with speed-bonus points, weak-spot focus (misses and slow notes), sound, a 60-second challenge, a daily streak (50 notes a day), and saved progress (7-day history, accuracy and speed by note and string).
-- **Tuner**: traditional needle and strobe modes, instrument (per-string, using your tuning) or chromatic, adjustable A4 reference and reference tones.
+- **Tuner**: traditional needle and strobe modes, instrument (per-string, using your tuning) or chromatic, adjustable A4 reference, reference tones and a microphone picker (system default unless you choose one).
 - **Metronome**: tap tempo, accents, odd-meter grouping, subdivisions, step and gradual tempo trainer, gap trainer, and a visual-sync adjustment for devices with audio delay. Sample-accurate Web Audio scheduling.
 - Guitar settings (in Settings, ⚙ at the top — the same for every tab): 4–8 strings (guitar and bass), preset and custom tunings, 21/22/24 frets, note or interval labels (note dot colours follow the app theme), clean or overdriven guitar tone with palm mute, reverb and delay, ebony/rosewood/maple, left-handed mode, and a sideways or vertical layout on phones (the vertical board on Chords and Arpeggios shows just the current shape, with a button for the whole neck).
 - App colour themes: Dark (default), Light, AMOLED Black, Dracula, Solarized, Tokyo Night and Catppuccin Latte / Frappé / Macchiato / Mocha — pick one from the palette button at the top.
@@ -61,12 +61,19 @@ the website, in its own window, no browser needed. Each build on GitHub
 (**Actions → Desktop app**, or a release) produces one file, `Fretbored-<version>-x86_64.AppImage`:
 self-contained — `chmod +x` it and run it.
 
-The tuner can use the microphone in the desktop app too. The window remembers its size, position
-and whether it was maximised (`~/.local/state/fretbored/window.json`; on Wayland only the size,
-since Wayland doesn't let apps place their windows).
+The tuner can use the microphone in the desktop app too. The window remembers its size, position,
+whether it was maximised and the zoom level (**Ctrl +/−/0** or **Ctrl + mouse wheel**), in
+`~/.local/state/fretbored/window.json` (on Wayland only the size, since Wayland doesn't let apps
+place their windows).
 
-Settings and progress are saved to `~/.config/fretbored/settings.json` (the same JSON as
-**Settings → Backup → Export**, so the web app can import it). To share them between computers,
+On a Wayland desktop, **Settings → Desktop app → Native Wayland** runs the app on Wayland instead of
+through XWayland (the AppImage's default): smoother animation and scrolling at the screen's full
+refresh rate. It takes effect after a restart; if a launch on Wayland fails, the next launch goes back
+to X11 by itself.
+
+Settings and progress are saved to `~/.config/fretbored/settings.json.gz` (the same JSON as
+**Settings → Backup → Export**, gzip-compressed — `zcat` shows it, and unpacked the web app can
+import it; an older uncompressed `settings.json` is converted automatically). To share them between computers,
 sync that folder with Syncthing, Nextcloud, Dropbox or similar (or make it a symlink into a synced
 folder). When the file changes on disk, the app picks it up the next time its window comes to the
 front. The newest save wins — the app doesn't merge two computers' changes, so avoid changing

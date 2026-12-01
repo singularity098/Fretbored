@@ -879,6 +879,8 @@ input:disabled { opacity: 0.45; cursor: not-allowed; }
 .center { text-align: center; }
 .stepper-val.wide { min-width: 64px; font-size: 16px; }
 .tn-side .seg { margin-bottom: 4px; }
+.tn-mic-field { margin-top: 18px; }
+.tn-mic { width: 100%; text-overflow: ellipsis; }
 
 @media (max-width: 1000px) {
   .tuner-layout { grid-template-columns: minmax(0, 1fr); }

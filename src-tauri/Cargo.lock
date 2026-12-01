@@ -888,6 +888,7 @@ dependencies = [
 name = "fretbored"
 version = "1.0.0"
 dependencies = [
+ "flate2",
  "gtk",
  "serde_json",
  "tauri",

@@ -41,7 +41,7 @@
       bestTimed: null, // { name, find } best 60-second scores
       stats: null, // { notes: {pc: [asked, correct]}, pos: {'openMidi:fret': [...]}, days: {'YYYY-MM-DD': [...]} }
     },
-    tuner: { mode: 'needle', target: 'instrument', a4: 440, lock: -1, sensitivity: 0.5 },
+    tuner: { mode: 'needle', target: 'instrument', a4: 440, lock: -1, sensitivity: 0.5, mic: '' },
     metronome: {
       bpm: 100,
       beats: 4,
