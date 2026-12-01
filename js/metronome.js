@@ -270,8 +270,15 @@
     function audibleNow(ctx) {
       if (ctx.getOutputTimestamp) {
         const ts = ctx.getOutputTimestamp();
-        if (ts && ts.contextTime > 0 && ts.performanceTime > 0) {
-          return ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+        const pnow = performance.now();
+        if (ts && ts.contextTime > 0 && ts.performanceTime > 0 && ts.performanceTime <= pnow + 1) {
+          const t = ts.contextTime + (pnow - ts.performanceTime) / 1000;
+          // WebKitGTK (the Linux desktop app) reports a performanceTime that runs at twice the
+          // real rate (ahead of performance.now()), which put "now" ever further in the past and the
+          // lights never lit. Only trust a timestamp from the past that lands just behind the
+          // context clock.
+          const lag = ctx.currentTime - t;
+          if (lag > -0.05 && lag < 0.5) return t;
         }
       }
       return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);

@@ -58,22 +58,26 @@ time you open the app.
 
 Fretbored also comes as a native Linux app (built with [Tauri](https://tauri.app)) — the same app as
 the website, in its own window, no browser needed. Each build on GitHub
-(**Actions → Desktop app**, or a release) produces:
+(**Actions → Desktop app**, or a release) produces one file, `Fretbored-<version>-x86_64.AppImage`:
+self-contained — `chmod +x` it and run it.
 
-- `Fretbored_<version>_amd64.AppImage` — one self-contained file: `chmod +x` it and run it.
-- `fretbored-linux-x86_64` — a small single executable; needs the system WebKitGTK
-  (`libwebkit2gtk-4.1-0`, already present on most GNOME desktops).
-- `Fretbored_<version>_amd64.deb` — installs it with a menu entry on Debian/Ubuntu.
+The tuner can use the microphone in the desktop app too. The window remembers its size, position
+and whether it was maximised (`~/.local/state/fretbored/window.json`; on Wayland only the size,
+since Wayland doesn't let apps place their windows).
 
-The tuner can use the microphone in the desktop app too. Settings are stored separately from the
-browser's — use **Settings → Backup** to move them across.
+Settings and progress are saved to `~/.config/fretbored/settings.json` (the same JSON as
+**Settings → Backup → Export**, so the web app can import it). To share them between computers,
+sync that folder with Syncthing, Nextcloud, Dropbox or similar (or make it a symlink into a synced
+folder). When the file changes on disk, the app picks it up the next time its window comes to the
+front. The newest save wins — the app doesn't merge two computers' changes, so avoid changing
+settings on two machines at the same time.
 
 Build it yourself (needs Rust and `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`):
 
 ```
 cd src-tauri
 cargo build --release            # → target/release/fretbored
-cargo install tauri-cli --version "^2" --locked && cargo tauri build   # + AppImage and .deb
+cargo install tauri-cli --version "^2" --locked && cargo tauri build   # + the AppImage
 ```
 
 The desktop build copies `index.html`, `css/`, `js/` and `assets/` into the binary; the web

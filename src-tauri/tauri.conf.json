@@ -29,8 +29,7 @@
   "bundle": {
     "active": true,
     "targets": [
-      "appimage",
-      "deb"
+      "appimage"
     ],
     "category": "Music",
     "linux": {

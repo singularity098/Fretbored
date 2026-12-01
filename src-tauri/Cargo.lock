@@ -888,6 +888,8 @@ dependencies = [
 name = "fretbored"
 version = "1.0.0"
 dependencies = [
+ "gtk",
+ "serde_json",
  "tauri",
  "tauri-build",
  "webkit2gtk",

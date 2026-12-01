@@ -1,7 +1,9 @@
-# Builds the Linux desktop app (Tauri) — a single executable, an AppImage and a .deb.
+# Builds the Linux desktop app (Tauri) as one AppImage, Fretbored-<version>-x86_64.AppImage.
+# Desktop packages are named <App>-<version>-<platform>-<architecture>.<ext>; an AppImage leaves
+# out the platform (it is always Linux). The version comes from src-tauri/tauri.conf.json.
 # Runs when the desktop wrapper or the web app changes on main, or by hand (Actions → Desktop app →
-# Run workflow). Download the results from the run's "Artifacts". Pushing a tag like v1.2.0 also
-# attaches them to a GitHub release. The web app on GitHub Pages is not affected.
+# Run workflow). Download the result from the run's "Artifacts". Pushing a tag like v1.2.0 also
+# attaches it to a GitHub release. The web app on GitHub Pages is not affected.
 name: Desktop app
 
 on:
@@ -16,16 +18,19 @@ permissions:
 
 jobs:
   linux:
-    # The oldest supported Ubuntu, so the binary runs on older glibc versions too.
+    # The oldest supported Ubuntu, so the AppImage runs on older glibc versions too.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
       - name: System libraries
+        # The AppImage carries every GStreamer plugin installed here, and GStreamer checks each
+        # of them on the first sound after every launch. The app only plays generated audio and
+        # records the microphone, so base + good + the sound-server plugins are enough —
+        # plugins-bad and libav (hundreds of codecs) only made the first sound late.
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf file \
-            gstreamer1.0-plugins-base \
-            gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf file jq \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
             gstreamer1.0-pulseaudio gstreamer1.0-alsa
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -35,13 +40,12 @@ jobs:
         run: cargo install tauri-cli --version "^2" --locked
       - name: Build
         working-directory: src-tauri
-        run: cargo tauri build
+        run: cargo tauri build --bundles appimage
       - name: Collect
         run: |
+          VERSION=$(jq -r .version src-tauri/tauri.conf.json)
           mkdir out
-          cp src-tauri/target/release/fretbored out/fretbored-linux-x86_64
-          cp src-tauri/target/release/bundle/appimage/*.AppImage out/
-          cp src-tauri/target/release/bundle/deb/*.deb out/
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "out/Fretbored-${VERSION}-x86_64.AppImage"
           ls -la out
       - uses: actions/upload-artifact@v4
         with:

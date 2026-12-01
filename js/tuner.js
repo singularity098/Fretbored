@@ -166,10 +166,13 @@
           audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
         });
       } catch (e) {
+        const name = e && e.name;
         micMsg.textContent =
-          e && e.name === 'NotAllowedError'
+          name === 'NotAllowedError'
             ? 'Microphone access was blocked. Allow it in your browser’s site settings, then try again.'
-            : 'Couldn’t open the microphone' + (e && e.message ? `: ${e.message}` : '.');
+            : name === 'NotFoundError' || name === 'OverconstrainedError' // WebKitGTK reports a missing mic as the latter
+              ? 'No microphone was found. Plug one in (or pick an input device in your system’s sound settings), then try again.'
+              : 'Couldn’t open the microphone' + (e && e.message ? `: ${e.message}` : '.');
         return;
       }
       const ctx = FS.audio.ctx();

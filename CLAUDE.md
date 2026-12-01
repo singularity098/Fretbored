@@ -44,16 +44,49 @@ with user-visible changes — the owner asked for that.
   build.rs runs), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
   web folder must be added to `WEB` in `build.rs`. No JS changes are needed for the desktop: the page
   loads from `tauri://localhost`, so `setupPwa` skips the manifest/service worker like on `file://`.
-- **Custom title bar:** the window is `decorations: false`; `src/titlebar.js` (injected via `initialization_script`, web files untouched) adds a 32px themed bar with minimise/maximise/close and drag / double-click-maximise, calling the `window_control` command in `main.rs` through `__TAURI_INTERNALS__.invoke`, and shifts the sticky `.topbar` / `.met-main` down by 32px. Tao supplies edge-resizing for undecorated windows.
-- **Sound in the AppImage:** WebKitGTK's Web Audio needs GStreamer, which an AppImage doesn't carry unless `bundle.linux.appimage.bundleMediaFramework` is true (set) — the CI workflow installs the gstreamer packages for that. `main.rs` also turns off the media-playback user-gesture requirement. Not testable in the cloud container (no audio device) — ask the owner to verify on device.
+- **`src/desktop.js`** (injected via `initialization_script`, web files untouched; `main.rs` prepends
+  `window.__FB_DESKTOP = { settingsFile, settingsPath }`):
+  - Custom title bar — the window is `decorations: false`; a 32px themed bar with only minimise/maximise/close
+    (no app name — owner: redundant with the header) and drag / double-click-maximise, calling the `window_control`
+    command through `__TAURI_INTERNALS__.invoke`; shifts the sticky `.topbar` / `.met-main` down by 32px. Tao
+    supplies edge-resizing for undecorated windows.
+  - Themed classic `::-webkit-scrollbar`s with `html::-webkit-scrollbar-track { margin-top: 32px }` — GTK's overlay
+    scrollbar used to run up over the close button. Also drops the `.topbar` backdrop-filter (WebKitGTK re-blurs
+    it every scrolled frame → choppy scrolling).
+  - Wheel scrolling: a wheel notch (wheelDelta multiple of 120; WebKitGTK scrolls only 71 px) is taken over and
+    glides 2× as far (exponential easing, accumulates notches, picks the nearest scrollable ancestor, never the
+    page behind an open dialog). Touchpads/hi-res wheels, Ctrl and Shift keep the native behaviour.
+  - Settings file: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to
+    `settings_write` → `~/.config/fretbored/settings.json` (`$XDG_CONFIG_HOME`), in the Backup-export format
+    (`{app, format, exported, settings}`), written atomically (symlinked file followed). At launch the file
+    overrides localStorage (once per run — `sessionStorage['fb-file-loaded']` — so a reload doesn't bring back the
+    stale embedded copy); with no file, localStorage is copied into it. On window focus `main.rs` compares the
+    file's mtime and calls `__fbSettingsChanged(text)`, which loads a changed file and reloads (freezing the page's
+    own save-on-unload). Meant for syncing the folder between machines / a future Android app; newest save wins.
+- **Window state:** `~/.local/state/fretbored/window.json` (`$XDG_STATE_HOME`, kept out of the synced config
+  folder) — logical size, position and maximised flag, recorded on move/resize while not maximised/minimised and
+  saved on close. The window is built hidden, restored, then shown; a position off every monitor is ignored.
+  Wayland never gives apps their position, so there only size + maximised are restored. Minimised is not restored.
+- **Cursor:** the AppImage's GTK hook can leave GTK on Adwaita 24 px; `match_desktop_cursor` applies
+  `XCURSOR_THEME` / `XCURSOR_SIZE` when GTK still has the default (owner saw a smaller pointer; not verified here).
+- **Sound in the AppImage:** WebKitGTK's Web Audio needs GStreamer, which an AppImage doesn't carry unless `bundle.linux.appimage.bundleMediaFramework` is true (set) — the CI workflow installs the gstreamer packages for that. `main.rs` also turns off the media-playback user-gesture requirement. Not testable on real hardware in the cloud container — ask the owner to verify on device (a pulseaudio null sink + `module-sine-source` under Xvfb does exercise playback and the tuner).
+- **First-sound delay (fixed):** Tauri's GStreamer AppRun hook sets `GST_REGISTRY_REUSE_PLUGIN_SCANNER=no` and the
+  plugins live under the AppImage mount, whose path changes every launch, so GStreamer re-checked every bundled
+  plugin (one helper process each) on the first sound — seconds of silence and crackle. `setup_gstreamer()` in
+  `main.rs` (only when `$APPIMAGE` is set) sets `GST_REGISTRY_REUSE_PLUGIN_SCANNER=yes` and a private registry
+  (`~/.cache/fretbored/gstreamer-registry.bin`), and CI bundles only plugins-base/good + pulseaudio/alsa (no
+  plugins-bad/libav — the app needs no codecs). Testing the AppDir by running `AppRun` directly: set `APPDIR`
+  yourself (the AppImage runtime does), or the hook's scanner path is wrong.
 - `src/main.rs` creates the window from the config (`"create": false`), sends http(s) links to
   `xdg-open` (`on_navigation` / `on_new_window`), and on Linux enables WebKitGTK media streams and
   grants only user-media permission requests — otherwise the tuner's `getUserMedia` is refused.
 - Build: `cd src-tauri && cargo build --release` (the `custom-protocol` feature is on by default, so a
-  plain cargo build embeds the files) or `cargo tauri build` for AppImage + .deb. Needs
+  plain cargo build embeds the files) or `cargo tauri build` for the AppImage (the only package — owner dropped
+  the .deb and the bare binary). Needs
   `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev` (+ `patchelf file` for bundles; in cloud sessions
-  `apt-get update` first). `.github/workflows/desktop.yml` builds on Ubuntu 22.04 and uploads the
-  artifacts (release on a `v*` tag).
+  `apt-get update` first). `.github/workflows/desktop.yml` builds on Ubuntu 22.04 and uploads
+  `Fretbored-<version>-x86_64.AppImage` (owner's naming: `<App>-<version>-<platform>-<arch>.<ext>`, platform
+  dropped for an AppImage; version from `tauri.conf.json`); release on a `v*` tag.
 - **Version trap:** `Cargo.lock` pins tauri-macros 2.6.3 / tauri-build+codegen 2.7.6 — tauri-macros 2.8
   emits `Error::UnexpectedMenuKind`, which tauri 2.11.x doesn't have, so `cargo update` breaks the build.
 - Smoke-check under Xvfb: `xvfb-run -a ./target/release/fretbored`, screenshot with ImageMagick
@@ -199,6 +232,10 @@ Adding a style: `STYLES` + `stylePreview` case + CSS block + the smoke test's st
 - Inline SVGs share one ID space: gradient IDs are per-instance (`fb1wood`, …). A hidden panel
   defining the first copy of an ID breaks the visible one.
 - Use `style="stop-color:var(--x)"`, not `stop-color="var(--x)"` attributes.
+- **WebKitGTK `getOutputTimestamp()`** returns a `performanceTime` ahead of `performance.now()` and running at
+  twice real speed, which pushed the metronome's "audible now" ever further back — no beat lights at all in the
+  desktop app. `audibleNow()` only trusts a timestamp from the past within 0.5 s of `currentTime`, else falls back.
+  WebKitGTK also reports a missing microphone as `OverconstrainedError` (tuner says "No microphone was found").
 - Horizontal swipes can trigger the browser's history back/forward gesture (seen in headless Chromium,
   which left the page mid-test); `html { overscroll-behavior-x: none }` stops it.
 

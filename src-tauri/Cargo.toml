@@ -13,9 +13,11 @@ tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+serde_json = "1"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
+gtk = "0.18"
 
 [features]
 # Embeds the web files in the binary. `cargo tauri build` turns it on; a plain
