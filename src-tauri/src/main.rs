@@ -1,0 +1,68 @@
+// Fretbored desktop app: the web app in a native window (Tauri). All the app's code is the
+// web version's own HTML/CSS/JS, embedded at build time; this file only opens the window,
+// sends outside links (GitHub) to the system browser and, on Linux, lets the tuner use the
+// microphone (WebKitGTK refuses it unless the app allows it).
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use tauri::webview::NewWindowResponse;
+use tauri::{Url, WebviewWindowBuilder};
+
+/// Links that leave the app open in the default browser instead of replacing the app.
+fn is_external(url: &Url) -> bool {
+    matches!(url.scheme(), "http" | "https" | "mailto") && url.host_str() != Some("tauri.localhost")
+}
+
+fn open_in_browser(url: &Url) {
+    #[cfg(target_os = "linux")]
+    let cmd = "xdg-open";
+    #[cfg(target_os = "macos")]
+    let cmd = "open";
+    #[cfg(target_os = "windows")]
+    let cmd = "explorer";
+    let _ = std::process::Command::new(cmd).arg(url.as_str()).spawn();
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let config = app.config().app.windows[0].clone();
+            let window = WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_navigation(|url| {
+                    if is_external(url) {
+                        open_in_browser(url);
+                        return false;
+                    }
+                    true
+                })
+                .on_new_window(|url, _| {
+                    open_in_browser(&url);
+                    NewWindowResponse::Deny
+                })
+                .build()?;
+
+            #[cfg(target_os = "linux")]
+            window.with_webview(|webview| {
+                use webkit2gtk::glib::Cast;
+                use webkit2gtk::{PermissionRequestExt, SettingsExt, WebViewExt};
+                let view = webview.inner();
+                if let Some(settings) = view.settings() {
+                    settings.set_enable_media_stream(true);
+                    settings.set_enable_webaudio(true);
+                }
+                // Only microphone/camera requests (the tuner) are granted; others are denied.
+                view.connect_permission_request(|_, request| {
+                    if request.dynamic_cast_ref::<webkit2gtk::UserMediaPermissionRequest>().is_some() {
+                        request.allow();
+                    } else {
+                        request.deny();
+                    }
+                    true
+                });
+            })?;
+            #[cfg(not(target_os = "linux"))]
+            let _ = window;
+            Ok(())
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Fretbored");
+}

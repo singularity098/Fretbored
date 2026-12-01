@@ -13,7 +13,8 @@ with user-visible changes — the owner asked for that.
 
 ## Hard constraints
 
-- **No dependencies, no build step.** Plain HTML/CSS/JS. No npm packages, CDNs, fonts or network
+- **No dependencies, no build step** for the web app (the optional Linux desktop wrapper in `src-tauri/`
+  is the only Rust/Cargo part and never touches the web files). Plain HTML/CSS/JS. No npm packages, CDNs, fonts or network
   requests at runtime.
 - **Must work when `index.html` is opened from disk (`file://`).** So scripts are classic
   `<script>` tags (no ES modules — they're blocked on file://), and there are no sound files: every
@@ -34,6 +35,26 @@ with user-visible changes — the owner asked for that.
   PNGs in `assets/icons/` rendered by `node tools/make-icons.js`. Regenerate after icon changes.
 - Install button (`#install-app`) shows only when Chrome-family browsers fire `beforeinstallprompt`;
   Firefox/Safari install from their menus (README explains).
+
+## Linux desktop app (Tauri)
+
+- `src-tauri/` wraps the unchanged web app in a native window (owner's request; the web version must
+  stay as it is). `build.rs` copies `index.html`, `css/`, `js/`, `assets/` into `src-tauri/web/`
+  (gitignored), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
+  web folder must be added to `WEB` in `build.rs`. No JS changes are needed for the desktop: the page
+  loads from `tauri://localhost`, so `setupPwa` skips the manifest/service worker like on `file://`.
+- `src/main.rs` creates the window from the config (`"create": false`), sends http(s) links to
+  `xdg-open` (`on_navigation` / `on_new_window`), and on Linux enables WebKitGTK media streams and
+  grants only user-media permission requests — otherwise the tuner's `getUserMedia` is refused.
+- Build: `cd src-tauri && cargo build --release` (the `custom-protocol` feature is on by default, so a
+  plain cargo build embeds the files) or `cargo tauri build` for AppImage + .deb. Needs
+  `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev` (+ `patchelf file` for bundles; in cloud sessions
+  `apt-get update` first). `.github/workflows/desktop.yml` builds on Ubuntu 22.04 and uploads the
+  artifacts (release on a `v*` tag).
+- **Version trap:** `Cargo.lock` pins tauri-macros 2.6.3 / tauri-build+codegen 2.7.6 — tauri-macros 2.8
+  emits `Error::UnexpectedMenuKind`, which tauri 2.11.x doesn't have, so `cargo update` breaks the build.
+- Smoke-check under Xvfb: `xvfb-run -a ./target/release/fretbored`, screenshot with ImageMagick
+  `import -window root`, click with `xdotool`.
 
 ## Architecture
 

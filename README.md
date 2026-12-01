@@ -54,6 +54,31 @@ On the hosted site Fretbored can be installed like an app — its own icon, full
 Updates install themselves: each launch quietly downloads the latest version, which is used the next
 time you open the app.
 
+## Linux desktop app
+
+Fretbored also comes as a native Linux app (built with [Tauri](https://tauri.app)) — the same app as
+the website, in its own window, no browser needed. Each build on GitHub
+(**Actions → Desktop app**, or a release) produces:
+
+- `Fretbored_<version>_amd64.AppImage` — one self-contained file: `chmod +x` it and run it.
+- `fretbored-linux-x86_64` — a small single executable; needs the system WebKitGTK
+  (`libwebkit2gtk-4.1-0`, already present on most GNOME desktops).
+- `Fretbored_<version>_amd64.deb` — installs it with a menu entry on Debian/Ubuntu.
+
+The tuner can use the microphone in the desktop app too. Settings are stored separately from the
+browser's — use **Settings → Backup** to move them across.
+
+Build it yourself (needs Rust and `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`):
+
+```
+cd src-tauri
+cargo build --release            # → target/release/fretbored
+cargo install tauri-cli --version "^2" --locked && cargo tauri build   # + AppImage and .deb
+```
+
+The desktop build copies `index.html`, `css/`, `js/` and `assets/` into the binary; the web
+version itself is unchanged and still needs no build step.
+
 ## Hosting on GitHub Pages
 
 The site is static, so GitHub Pages can serve it straight from the repository:
@@ -75,6 +100,7 @@ Live site: **https://singularity098.github.io/fretbored/**
 - `node tests/pwa.browser.js` — installable-app test (installability, offline, updates) over a local server.
 - `node tools/screenshots.js [tab ...]` — re-captures the README screenshots in `docs/screenshots/` (default settings, desktop + phone).
 - `node tools/make-icons.js` — re-renders the PNG app icons from `assets/icon.svg` / `assets/icon-maskable.svg`.
+- `src-tauri/` — the Linux desktop wrapper (see *Linux desktop app*).
 - `CLAUDE.md` — architecture, conventions and hard-won browser notes for AI-assisted development.
 
 | File | Purpose |

@@ -1,0 +1,31 @@
+[package]
+name = "fretbored"
+version = "1.0.0"
+description = "Fretbored — guitar and bass practice"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+# Cargo.lock pins tauri-build/-codegen/-macros 2.7.x and tauri-macros 2.6.3: the newest
+# tauri-macros (2.8) expects an error variant that tauri 2.11 lacks and fails to compile.
+# Run `cargo update` with care.
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "2.0", features = ["v2_40"] }
+
+[features]
+# Embeds the web files in the binary. `cargo tauri build` turns it on; a plain
+# `cargo build --release` gets it from `default` so it also makes the real app.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

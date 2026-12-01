@@ -6,6 +6,7 @@
   - Works when `index.html` is opened directly from disk (offline); all sounds, metronome clicks included, are generated in code
   - Hosted on GitHub Pages
   - Installable as an app from the hosted site (PWA): own icon (incl. Android maskable icon), full screen, works offline; an Install button appears in the top bar when the browser offers installation; updates are fetched in the background and used on the next launch
+- Linux desktop app (owner's request): the same app built as a native executable with Tauri (`src-tauri/`) — a single binary, an AppImage and a .deb, built by GitHub Actions. The web version stays exactly as it is (no build step); the desktop build embeds the same files. In the desktop app the tuner's microphone works, outside links (GitHub) open in the system browser, and settings are stored separately from the browser's (Backup moves them)
 - Works both in desktop browsers and mobile
   - On narrow screens the fretboard scrolls sideways by default; a Layout toggle (phones only) switches it to a vertical fretboard that scrolls down the page
 - Link to github repository at the top right corner
