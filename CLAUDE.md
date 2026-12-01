@@ -40,7 +40,8 @@ with user-visible changes — the owner asked for that.
 
 - `src-tauri/` wraps the unchanged web app in a native window (owner's request; the web version must
   stay as it is). `build.rs` copies `index.html`, `css/`, `js/`, `assets/` into `src-tauri/web/`
-  (gitignored), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
+  (gitignored; `beforeBuildCommand` creates it first because `cargo tauri build` checks it exists before
+  build.rs runs), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
   web folder must be added to `WEB` in `build.rs`. No JS changes are needed for the desktop: the page
   loads from `tauri://localhost`, so `setupPwa` skips the manifest/service worker like on `file://`.
 - `src/main.rs` creates the window from the config (`"create": false`), sends http(s) links to

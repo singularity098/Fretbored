@@ -4,6 +4,9 @@
   "version": "1.0.0",
   "identifier": "io.github.singularity098.fretbored",
   "build": {
+    "beforeBuildCommand": {
+      "script": "mkdir -p src-tauri/web"
+    },
     "frontendDist": "web"
   },
   "app": {
@@ -24,9 +27,15 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["appimage", "deb"],
+    "targets": [
+      "appimage",
+      "deb"
+    ],
     "category": "Music",
     "shortDescription": "Guitar and bass practice: scales, chords, arpeggios, trainer, tuner, metronome",
-    "icon": ["../assets/icons/icon-192.png", "../assets/icons/icon-512.png"]
+    "icon": [
+      "../assets/icons/icon-192.png",
+      "../assets/icons/icon-512.png"
+    ]
   }
 }
