@@ -44,6 +44,8 @@ with user-visible changes — the owner asked for that.
   build.rs runs), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
   web folder must be added to `WEB` in `build.rs`. No JS changes are needed for the desktop: the page
   loads from `tauri://localhost`, so `setupPwa` skips the manifest/service worker like on `file://`.
+- **Custom title bar:** the window is `decorations: false`; `src/titlebar.js` (injected via `initialization_script`, web files untouched) adds a 32px themed bar with minimise/maximise/close and drag / double-click-maximise, calling the `window_control` command in `main.rs` through `__TAURI_INTERNALS__.invoke`, and shifts the sticky `.topbar` / `.met-main` down by 32px. Tao supplies edge-resizing for undecorated windows.
+- **Sound in the AppImage:** WebKitGTK's Web Audio needs GStreamer, which an AppImage doesn't carry unless `bundle.linux.appimage.bundleMediaFramework` is true (set) — the CI workflow installs the gstreamer packages for that. `main.rs` also turns off the media-playback user-gesture requirement. Not testable in the cloud container (no audio device) — ask the owner to verify on device.
 - `src/main.rs` creates the window from the config (`"create": false`), sends http(s) links to
   `xdg-open` (`on_navigation` / `on_new_window`), and on Linux enables WebKitGTK media streams and
   grants only user-media permission requests — otherwise the tuner's `getUserMedia` is refused.
