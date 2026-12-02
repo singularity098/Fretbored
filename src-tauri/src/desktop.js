@@ -379,7 +379,8 @@
         const avg = draws ? (g.drawUs - lg.drawUs) / draws / 1000 : 0;
         gtkLine = `GTK: ${Math.round(draws / s)} draws/s of ${Math.round((g.cycles - lg.cycles) / s)} cycles` +
           (draws ? ` · draw ${avg.toFixed(1)} ms, worst ${(g.drawMaxUs / 1000).toFixed(1)}` : '') +
-          ` · refresh ${(g.refreshUs / 1000).toFixed(1)} ms`;
+          ` · refresh ${(g.refreshUs / 1000).toFixed(1)} ms` +
+          (g.paced < 0 ? ' · GTK pacing fix FAILED (unexpected GTK)' : g.paced > lg.paced ? ' · pacing fixed' : '');
       }
       if (c) lastCounters = { t: now, c };
     }).catch(() => {});

@@ -110,7 +110,15 @@ with user-visible changes — the owner asked for that.
   plus a "GTK:" line (`watch_paints` in framerate.rs: web-view draws/s vs frame-clock cycles/s, draw-cycle time,
   GTK's refresh interval). Why it matters: WebKit hands each page frame to the UI process and only renders the
   next after GTK3 has painted it (`AcceleratedBackingStore::paint` → `frameDone`), so vblank waits can run at
-  120/s while a *moving* page shows 60 (owner, Wayland 4K-ish scale 2: 120 fps idle, 60 when scrolling/metronome). The
+  120/s while a *moving* page shows 60 (owner, Wayland 4K-ish scale 2: 120 fps idle, 60 when scrolling/metronome).
+  The overlay then showed GTK at 59 cycles/s, 2 ms draws, refresh 16.7 ms on both Wayland and X11: GTK 3's idle frame
+  clock waits one "refresh interval" between cycles, taken from the previous frame's `GdkFrameTimings`, which the
+  backend only fills when the compositor reports the frame shown — never for a GL-drawn window on Wayland
+  (eglSwapBuffers commits itself, no frame callback), so it stays at the built-in 16.7 ms. `pace_gtk` (after-paint,
+  "Full refresh rate" only) writes the window's monitor interval into the current timings (opaque struct: offset 56,
+  checked against the public getters first; overlay says "pacing fixed" or "FAILED"). If a backend later fills the
+  timings itself (shm path / X11 frame sync), its value wins — tested: Xvfb with a fake 120 Hz went 60 → 120 cycles/s;
+  weston headless (shm path) overwrote it with its own 60 Hz as expected. Real GL-on-Wayland: owner to verify. The
   page's WebGL GPU name is a fake "Apple GPU" in WebKit; `webkit://gpu` shows the real one.
 - **X11 vs Wayland:** the AppImage's GTK hook (linuxdeploy-plugin-gtk) exports `GDK_BACKEND=x11`, so by default the
   app runs through XWayland, where WebKitGTK animates on a ~60 fps timer (owner on a 120 Hz screen: scrolling and

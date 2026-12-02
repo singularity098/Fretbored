@@ -491,6 +491,8 @@ static GTK_DRAWS: AtomicU64 = AtomicU64::new(0);
 static GTK_DRAW_US: AtomicU64 = AtomicU64::new(0);
 static GTK_DRAW_MAX_US: AtomicU64 = AtomicU64::new(0);
 static GTK_REFRESH_US: AtomicI64 = AtomicI64::new(0);
+/// Frames whose refresh interval pace_gtk corrected; -1 = the struct didn't look as expected.
+static GTK_PACED: AtomicI64 = AtomicI64::new(0);
 
 /// Hooks the web view's frame clock (once it has one). Main thread.
 pub fn watch_paints(view: &webkit2gtk::WebView) {
@@ -506,8 +508,12 @@ pub fn watch_paints(view: &webkit2gtk::WebView) {
             START.with(|s| s.set(gtk::glib::monotonic_time()));
             DREW.with(|d| d.set(false));
         });
-        clock.connect_after_paint(|clock| {
+        let view2 = view.clone();
+        clock.connect_after_paint(move |clock| {
             GTK_CYCLES.fetch_add(1, Ordering::Relaxed);
+            if ENABLED.load(Ordering::Relaxed) {
+                pace_gtk(clock, &view2);
+            }
             let (refresh, _) = clock.refresh_info(clock.frame_time());
             GTK_REFRESH_US.store(refresh, Ordering::Relaxed);
             if DREW.with(|d| d.get()) {
@@ -528,6 +534,55 @@ pub fn watch_paints(view: &webkit2gtk::WebView) {
     view.connect_realize(hook);
 }
 
+/// GTK 3's frame clock waits at least one "refresh interval" between cycles, and takes that
+/// interval from the last frame's timings, which the backend fills in when the compositor says
+/// the frame was shown. A window drawn with GL (WebKit's is) never gets that on Wayland in
+/// GTK 3.24 — eglSwapBuffers commits on its own, no frame callback, so the interval stays 0 and
+/// the clock uses its built-in 16.7 ms: GTK paints at most 60 times a second, and WebKit, which
+/// waits for each paint, follows (owner's overlay: 59 GTK cycles/s at 2 ms each, refresh 16.7).
+/// So after each cycle the screen's real interval is written into that frame's timings
+/// (GdkFrameTimings is opaque; the field offset is checked against the public getters first).
+fn pace_gtk(clock: &gtk::gdk::FrameClock, view: &webkit2gtk::WebView) {
+    use gtk::glib::translate::ToGlibPtr;
+    use gtk::prelude::*;
+    thread_local! {
+        static HZ: std::cell::Cell<(u64, i64)> = const { std::cell::Cell::new((0, 0)) };
+    }
+    let Some(t) = clock.current_timings() else { return };
+    // The window's screen, looked up again every 120 cycles (it may move to another screen).
+    let n = GTK_CYCLES.load(Ordering::Relaxed);
+    let (at, mut interval) = HZ.with(|h| h.get());
+    if interval == 0 || n.wrapping_sub(at) >= 120 {
+        interval = view
+            .toplevel()
+            .and_then(|w| w.window())
+            .zip(gtk::gdk::Display::default())
+            .and_then(|(w, d)| d.monitor_at_window(&w))
+            .map(|m| m.refresh_rate())
+            .filter(|&mhz| mhz > 30_000)
+            .map(|mhz| 1_000_000_000 / mhz as i64)
+            .unwrap_or(-1);
+        HZ.with(|h| h.set((n, interval)));
+    }
+    if interval <= 0 {
+        return;
+    }
+    let ptr: *mut gtk::gdk::ffi::GdkFrameTimings = t.to_glib_none().0;
+    // struct _GdkFrameTimings (3.24): guint ref_count; gint64 frame_counter; guint64 cookie;
+    // gint64 frame_time, smoothed_frame_time, drawn_time, presentation_time, refresh_interval…
+    let base = ptr as *mut i64;
+    let ri = t.refresh_interval().map_or(0, |v| v.get() as i64);
+    let fits = unsafe { *base.add(1) == t.frame_counter() && *base.add(3) == t.frame_time() && *base.add(7) == ri };
+    if !fits {
+        GTK_PACED.store(-1, Ordering::Relaxed);
+        return;
+    }
+    if ri == 0 || ri > interval + interval / 8 {
+        unsafe { *base.add(7) = interval };
+        GTK_PACED.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
 /// GTK's counters for the overlay; the worst draw time restarts at each read.
 fn gtk_counters() -> Value {
     json!({
@@ -536,5 +591,6 @@ fn gtk_counters() -> Value {
         "drawUs": GTK_DRAW_US.load(Ordering::Relaxed),
         "drawMaxUs": GTK_DRAW_MAX_US.swap(0, Ordering::Relaxed),
         "refreshUs": GTK_REFRESH_US.load(Ordering::Relaxed),
+        "paced": GTK_PACED.load(Ordering::Relaxed),
     })
 }
