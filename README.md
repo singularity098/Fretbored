@@ -63,9 +63,10 @@ each its own download (in Actions, its own zip):
 
 - `Fretbored-<version>-linux-x86_64.AppImage` — self-contained (brings its own Electron, ~120 MB):
   `chmod +x` it and run it.
-- `Fretbored-<version>-linux-any.run` — a single small file (under 1 MB) that uses the Electron
-  installed on your system (version 35 or newer; Arch / CachyOS: `sudo pacman -S electron`, which
-  pacman keeps up to date). `chmod +x` it and run it; `--install` adds Fretbored to your application
+- `fretbored` (on releases: `Fretbored-<version>-linux-any.run`; the name doesn't matter) — a single
+  small file (under 1 MB) that uses the Electron installed on your system (version 35 or newer;
+  Arch / CachyOS: `sudo pacman -S electron`, which pacman keeps up to date). `chmod +x` it and run
+  it — e.g. put it in `~/.local/bin`; `--install` adds Fretbored to your application
   menu (and `--uninstall` removes it). It unpacks the app into `~/.cache/fretbored` on first start.
   Set `FRETBORED_ELECTRON=/path/to/electron` to choose a particular Electron; without it the file
   uses `electron`, else the newest versioned one (`electron45`, …).

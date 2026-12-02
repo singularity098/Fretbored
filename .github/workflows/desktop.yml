@@ -5,7 +5,8 @@
 # script plus the app archive, the same on every architecture). The version comes from desktop/package.json.
 # Runs when the desktop wrapper or the web app changes on main, or by hand (Actions → Desktop app →
 # Run workflow). Each package is its own artifact (its own zip) in the run's "Artifacts", so either
-# can be downloaded alone. Pushing a tag like v1.2.0 also attaches both files to a GitHub release.
+# can be downloaded alone; inside its zip the .run is simply named `fretbored` (owner: the zip's name
+# already carries the version), while releases keep the versioned name for tools that match by name. Pushing a tag like v1.2.0 also attaches both files to a GitHub release.
 # The web app on GitHub Pages is not affected.
 name: Desktop app
 
@@ -46,8 +47,11 @@ jobs:
           cp "desktop/dist/Fretbored-${VERSION}-linux-x86_64.AppImage" "desktop/dist/Fretbored-${VERSION}-linux-any.run" out/
           echo "APPIMAGE=Fretbored-${VERSION}-linux-x86_64" >> "$GITHUB_ENV"
           echo "SINGLE=Fretbored-${VERSION}-linux-any" >> "$GITHUB_ENV"
-          ls -la out
-      # One artifact per package. (A zip doesn't keep the .run's executable bit: chmod +x it.)
+          # The system-Electron artifact holds the same file as plain `fretbored`.
+          mkdir out-single
+          cp "out/Fretbored-${VERSION}-linux-any.run" out-single/fretbored
+          ls -la out out-single
+      # One artifact per package. (A zip doesn't keep the executable bit: chmod +x the file.)
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APPIMAGE }}
@@ -55,7 +59,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.SINGLE }}
-          path: out/*.run
+          path: out-single/fretbored
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:

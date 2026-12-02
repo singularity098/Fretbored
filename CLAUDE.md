@@ -104,8 +104,9 @@ with user-visible changes — the owner asked for that.
   picks `web/` because no `../index.html` sits next to the archive. main.js refuses Electron < 35 with a dialog
   (`MIN_ELECTRON`; `contextBridge.executeInMainWorld` needs it). The Wayland relaunch reuses `process.argv` (archive path
   included). Tested by `tests/desktop.single.js` (same xvfb-run command as below), with desktop/node_modules' Electron on
-  PATH as `electron45`. CI uploads the AppImage and the .run as **separate artifacts** (owner: separate zips); a zip
-  drops the .run's executable bit.
+  PATH as `electron45`. CI uploads the AppImage and the .run as **separate artifacts** (owner: separate zips); inside its zip the .run
+  is renamed plain `fretbored` (owner; the zip name has the version), release assets keep the versioned name. A zip
+  drops the executable bit.
 - Versions are pinned exactly (`electron` 45.5.0, `electron-builder` 26.18.0) with `package-lock.json` committed.
 - **Testing:** `tests/desktop.electron.js` (Playwright's `_electron`, throwaway HOME): title bar, settings file,
   theme colours, zoom, overlay, mic permission, audio, links, close-flush, restore, sync-on-focus, and with `openbox`

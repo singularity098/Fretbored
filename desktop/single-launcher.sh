@@ -2,9 +2,10 @@
 # Fretbored @VERSION@ for Linux, run by the Electron installed on this computer (Electron 35 or
 # newer; Arch / CachyOS: `sudo pacman -S electron`). https://singularity098.github.io/fretbored/
 #
-#   ./Fretbored-*.run               start the app (other options go to Electron)
-#   ./Fretbored-*.run --install     add Fretbored to the application menu (in ~/.local/share)
-#   ./Fretbored-*.run --uninstall   remove the menu entry and icon again
+#   ./fretbored               start the app (other options go to Electron)
+#   ./fretbored --install     add Fretbored to the application menu (in ~/.local/share)
+#   ./fretbored --uninstall   remove the menu entry and icon again
+# (Release downloads are named Fretbored-<version>-linux-any.run; any name works.)
 #
 # FRETBORED_ELECTRON=/path/to/electron picks a particular Electron. The app (an Electron .asar
 # archive) is appended to this script; it is unpacked once into ~/.cache/fretbored and run there.
