@@ -8,11 +8,24 @@
 // system browser and lets the tuner use the microphone. preload.js adds the page-side parts.
 'use strict';
 
-const { app, BaseWindow, WebContentsView, ipcMain, shell, screen, session } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, shell, screen, session } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
+
+// The system-Electron package (make-single.js) runs on whatever Electron the computer has;
+// contextBridge.executeInMainWorld (preload.js) needs 35.
+const MIN_ELECTRON = 35;
+if (parseInt(process.versions.electron, 10) < MIN_ELECTRON) {
+  dialog.showErrorBox(
+    'Fretbored',
+    `Fretbored needs Electron ${MIN_ELECTRON} or newer; this is Electron ${process.versions.electron}. ` +
+      'Update Electron, or point FRETBORED_ELECTRON at a newer one.',
+  );
+  app.exit(1);
+  return;
+}
 
 const TITLEBAR_H = 32;
 const DEFAULT_SIZE = { width: 1280, height: 860 };

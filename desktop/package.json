@@ -12,7 +12,8 @@
   "desktopName": "fretbored.desktop",
   "scripts": {
     "start": "electron .",
-    "dist": "node copy-web.js && electron-builder --linux AppImage --x64 --publish never"
+    "dist": "node copy-web.js && electron-builder --linux AppImage --x64 --publish never",
+    "dist:single": "node copy-web.js && node make-single.js"
   },
   "build": {
     "appId": "io.github.singularity098.fretbored",

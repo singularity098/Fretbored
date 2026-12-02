@@ -44,7 +44,7 @@ with user-visible changes — the owner asked for that.
   owner asked for Chromium instead. The Tauri code (`src-tauri/`, incl. the DRM/vblank interposing) is in git
   history before that date if ever needed. Electron is the only npm dependency in the repo, and only here.
 - Files: `main.js` (main process), `preload.js` (page bridge + page-side code), `titlebar.html` +
-  `titlebar-preload.js`, `copy-web.js` (copies `index.html`, `css/`, `js/`, `assets/` into `desktop/web/`,
+  `titlebar-preload.js`, `make-single.js` + `single-launcher.sh` (the .run package, below), `copy-web.js` (copies `index.html`, `css/`, `js/`, `assets/` into `desktop/web/`,
   gitignored, for packaging — a new top-level web folder must be added there). Unpackaged (`npm start`) it
   loads the repo's own `../index.html`, so web edits show without copying. The page loads from `file://`, so
   `setupPwa` skips the manifest/service worker.
@@ -93,6 +93,19 @@ with user-visible changes — the owner asked for that.
   only when user namespaces are blocked (Ubuntu 24.04 AppArmor) — no custom launcher needed. No GStreamer, no system
   WebKit: audio and media are Chromium's own. ~120 MB. `.github/workflows/desktop.yml` builds on Ubuntu 22.04
   (`npm ci && npm run dist`), uploads the artifact `Fretbored-<version>-linux-x86_64`, and releases on a `v*` tag.
+- **System-Electron package** (owner, 2026-12-02, CachyOS): `npm run dist:single` → `desktop/dist/Fretbored-<version>-linux-any.run`
+  (~500 KB). `make-single.js` packs the same files as electron-builder (`build.files`) plus a minimal package.json
+  (`desktopName` → WM_CLASS/app id `fretbored`) into an asar with `@electron/asar` (electron-builder's dependency) and
+  appends it to `single-launcher.sh` (template: `@VERSION@`, `@ID@` = archive hash, `@ICON@` = base64 icon-512,
+  `@OFFSET@` = payload byte offset, zero-padded so filling it in doesn't move the payload). The script unpacks it once to
+  `~/.cache/fretbored/fretbored-<version>-<id>.asar` (deleting older ones) and `exec`s `$FRETBORED_ELECTRON`, else
+  `electron`, else the newest `electronNN` on PATH (Arch's versioned packages). `--install`/`--uninstall` write/remove
+  `~/.local/share/applications/fretbored.desktop` + the hicolor icon. `app.isPackaged` is false there; `webRoot()` still
+  picks `web/` because no `../index.html` sits next to the archive. main.js refuses Electron < 35 with a dialog
+  (`MIN_ELECTRON`; `contextBridge.executeInMainWorld` needs it). The Wayland relaunch reuses `process.argv` (archive path
+  included). Tested by `tests/desktop.single.js` (same xvfb-run command as below), with desktop/node_modules' Electron on
+  PATH as `electron45`. CI uploads the AppImage and the .run as **separate artifacts** (owner: separate zips); a zip
+  drops the .run's executable bit.
 - Versions are pinned exactly (`electron` 45.5.0, `electron-builder` 26.18.0) with `package-lock.json` committed.
 - **Testing:** `tests/desktop.electron.js` (Playwright's `_electron`, throwaway HOME): title bar, settings file,
   theme colours, zoom, overlay, mic permission, audio, links, close-flush, restore, sync-on-focus, and with `openbox`
@@ -309,9 +322,10 @@ node tests/smoke.browser.js [screenshot-dir]   # headless Chromium, desktop + ph
 node tests/pwa.browser.js      # installable app: installability, precache list, offline, updates
 node tests/android.browser.js  # Android app, page side (fake native bridge)
 xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.electron.js   # desktop app (needs desktop/ npm ci)
+xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.single.js     # system-Electron .run package (same)
 ```
 
-- Run all five before pushing; also `node --check js/*.js sw.js`. Run the desktop test too when `desktop/` changed, and `./gradlew assembleRelease lintRelease` in `android/` when it changed.
+- Run all five before pushing; also `node --check js/*.js sw.js`. Run the desktop tests too when `desktop/` changed, and `./gradlew assembleRelease lintRelease` in `android/` when it changed.
 - The PWA test needs a non-incognito profile (`launchPersistentContext`) — Chrome reports
   `in-incognito` and never allows installs in Playwright's default context.
 - The smoke test drives the app from `file://`, fakes the microphone with a generated A2 tone

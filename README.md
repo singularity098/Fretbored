@@ -58,8 +58,17 @@ time you open the app.
 
 Fretbored also comes as a native Linux app (built with [Electron](https://www.electronjs.org), so it
 runs on the same Chromium engine as Chrome) — the same app as the website, in its own window, no
-browser needed. Each build on GitHub (**Actions → Desktop app**, or a release) produces one file,
-`Fretbored-<version>-linux-x86_64.AppImage`: self-contained — `chmod +x` it and run it.
+browser needed. Each build on GitHub (**Actions → Desktop app**, or a release) produces two packages,
+each its own download (in Actions, its own zip):
+
+- `Fretbored-<version>-linux-x86_64.AppImage` — self-contained (brings its own Electron, ~120 MB):
+  `chmod +x` it and run it.
+- `Fretbored-<version>-linux-any.run` — a single small file (under 1 MB) that uses the Electron
+  installed on your system (version 35 or newer; Arch / CachyOS: `sudo pacman -S electron`, which
+  pacman keeps up to date). `chmod +x` it and run it; `--install` adds Fretbored to your application
+  menu (and `--uninstall` removes it). It unpacks the app into `~/.cache/fretbored` on first start.
+  Set `FRETBORED_ELECTRON=/path/to/electron` to choose a particular Electron; without it the file
+  uses `electron`, else the newest versioned one (`electron45`, …).
 
 The tuner can use the microphone in the desktop app too. Animation and scrolling follow the
 screen's refresh rate (120/144 Hz included). The window remembers its size, position, whether it
@@ -90,6 +99,7 @@ cd desktop
 npm ci
 npm start          # run it from the repository's files
 npm run dist       # → dist/Fretbored-<version>-linux-x86_64.AppImage
+npm run dist:single  # → dist/Fretbored-<version>-linux-any.run (uses the system's Electron)
 ```
 
 The desktop build copies `index.html`, `css/`, `js/` and `assets/` into the app; the web

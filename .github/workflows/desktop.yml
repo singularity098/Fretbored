@@ -1,9 +1,12 @@
-# Builds the Linux desktop app (Electron) as one AppImage, Fretbored-<version>-linux-x86_64.AppImage.
-# Desktop packages are named <App>-<version>-<platform>-<architecture>.<ext>; an AppImage leaves
-# out the platform (it is always Linux). The version comes from desktop/package.json.
+# Builds the Linux desktop app (Electron) two ways:
+#   Fretbored-<version>-linux-x86_64.AppImage  self-contained, brings its own Electron (~120 MB)
+#   Fretbored-<version>-linux-any.run          one file run by the system's Electron (< 1 MB)
+# Desktop packages are named <App>-<version>-<platform>-<architecture>.<ext> ("any": the .run is a
+# script plus the app archive, the same on every architecture). The version comes from desktop/package.json.
 # Runs when the desktop wrapper or the web app changes on main, or by hand (Actions → Desktop app →
-# Run workflow). Download the result from the run's "Artifacts". Pushing a tag like v1.2.0 also
-# attaches it to a GitHub release. The web app on GitHub Pages is not affected.
+# Run workflow). Each package is its own artifact (its own zip) in the run's "Artifacts", so either
+# can be downloaded alone. Pushing a tag like v1.2.0 also attaches both files to a GitHub release.
+# The web app on GitHub Pages is not affected.
 name: Desktop app
 
 on:
@@ -29,21 +32,30 @@ jobs:
       - name: Install
         working-directory: desktop
         run: npm ci
-      - name: Build
+      - name: Build AppImage
         working-directory: desktop
         run: npm run dist
+      - name: Build system-Electron package
+        working-directory: desktop
+        run: npm run dist:single
       - name: Collect
         run: |
           VERSION=$(node -p "require('./desktop/package.json').version")
           mkdir out
           # <App>-<version>-<platform>-<architecture>, for the file and the artifact alike
-          cp "desktop/dist/Fretbored-${VERSION}-linux-x86_64.AppImage" out/
-          echo "PKG=Fretbored-${VERSION}-linux-x86_64" >> "$GITHUB_ENV"
+          cp "desktop/dist/Fretbored-${VERSION}-linux-x86_64.AppImage" "desktop/dist/Fretbored-${VERSION}-linux-any.run" out/
+          echo "APPIMAGE=Fretbored-${VERSION}-linux-x86_64" >> "$GITHUB_ENV"
+          echo "SINGLE=Fretbored-${VERSION}-linux-any" >> "$GITHUB_ENV"
           ls -la out
+      # One artifact per package. (A zip doesn't keep the .run's executable bit: chmod +x it.)
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.PKG }}
-          path: out/*
+          name: ${{ env.APPIMAGE }}
+          path: out/*.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.SINGLE }}
+          path: out/*.run
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
