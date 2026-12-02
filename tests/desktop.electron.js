@@ -207,6 +207,16 @@ const geometry = (id) => {
   ({ app, page, bar } = await launch());
   ok(await page.evaluate(() => FS.settings.theme === 'solarized'), 'the settings file wins over localStorage at launch');
   if (wm) ok(await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].isMaximized()), 'maximised state restored');
+  if (wm) {
+    // The views must fill the maximised window, even if the 'resize' never came (KDE Wayland).
+    const fill = await app.evaluate(({ BaseWindow }) => {
+      const w = BaseWindow.getAllWindows()[0];
+      const c = w.getContentBounds();
+      return w.contentView.children.every((v) => v.getBounds().width === c.width) &&
+        w.contentView.children.reduce((h, v) => h + v.getBounds().height, 0) === c.height;
+    });
+    ok(fill, 'title bar and page fill the restored maximised window');
+  }
 
   // A change synced in while running is loaded when the window gets focus.
   const s3 = readSettings();

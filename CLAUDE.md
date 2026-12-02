@@ -54,7 +54,9 @@ with user-visible changes — the owner asked for that.
   drag` (double-click maximises), coloured from the theme: `preload.js` sends `--bg`, `--text`, `--text-2`,
   `--surface-2`, `--border` at load and when `<html data-theme>` changes (main.js filters them to plain colour
   characters), kept in window.json for the next launch's first paint. Chromium's frameless window resizes from its
-  edges itself, the bar's top edge included.
+  edges itself, the bar's top edge included. The views are laid out by `layout()` on `resize` **and** on maximize/unmaximize/restore/show plus a
+  few delayed re-runs (`relayoutSoon`): on the owner's 1440p Wayland desktop a window maximised before it was shown got no
+  `resize`, and the views stayed at the old normal size in the top-left corner of the maximised window.
 - **Page code** (`pageMain` in preload.js) runs in the page's world via `contextBridge.executeInMainWorld`, before
   the app's scripts; it talks to main.js only through `window.fbDesktop` (contextIsolation + sandbox on, no Node in
   the page). It: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to the settings file;

@@ -190,6 +190,13 @@ function layout() {
   pageView.setBounds({ x: 0, y: TITLEBAR_H, width, height: Math.max(0, height - TITLEBAR_H) });
 }
 
+// layout() now and again over the next second, for window managers that settle the size late
+// or never send 'resize' for it.
+function relayoutSoon() {
+  layout();
+  for (const ms of [50, 200, 600, 1200]) setTimeout(layout, ms);
+}
+
 // The normal (not maximised) size and place, recorded a moment after moves and resizes settle.
 function rememberGeometry() {
   if (!win || win.isDestroyed() || win.isMinimized()) return;
@@ -282,7 +289,10 @@ function createWindow() {
   wc.loadFile(webRoot());
 
   if (g && g.maximized) win.maximize();
-  wc.once('did-finish-load', () => win.show());
+  wc.once('did-finish-load', () => {
+    win.show();
+    relayoutSoon();
+  });
   setTimeout(() => win && !win.isDestroyed() && !win.isVisible() && win.show(), 3000);
 
   win.on('resize', () => {
@@ -290,8 +300,15 @@ function createWindow() {
     geometryChanged();
   });
   win.on('move', geometryChanged);
-  win.on('maximize', geometryChanged);
-  win.on('unmaximize', geometryChanged);
+  // Lay the views out again on every state change, and once more a moment later: on some
+  // Wayland compositors (KDE) a window maximised before it was shown gets no 'resize' event, and
+  // the views stayed at the old normal size in a corner of the maximised window.
+  for (const ev of ['maximize', 'unmaximize', 'restore', 'show', 'enter-full-screen', 'leave-full-screen']) {
+    win.on(ev, () => {
+      relayoutSoon();
+      geometryChanged();
+    });
+  }
   win.on('focus', checkSettingsFile);
 
   // Closing (title-bar button, Alt+F4, the window manager): let the page flush a pending save
