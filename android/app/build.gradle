@@ -1,0 +1,68 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The web app (index.html, css/, js/, assets/) is copied into the APK's assets under web/ at build
+// time; it is never committed here. A new top-level web folder must be added to this list.
+def webOut = layout.buildDirectory.dir('generated/webassets')
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from(rootProject.file('..')) {
+        include 'index.html', 'css/**', 'js/**', 'assets/**'
+    }
+    into webOut.map { it.dir('web') }
+}
+
+android {
+    namespace 'io.github.singularity098.fretbored'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'io.github.singularity098.fretbored'
+        minSdk 26
+        targetSdk 35
+        // versionName follows the desktop app (desktop/package.json); versionCode must grow for an
+        // update to install over the old one, so CI uses its run number.
+        versionName new groovy.json.JsonSlurper().parse(rootProject.file('../desktop/package.json')).version
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+    }
+
+    sourceSets {
+        main.assets.srcDirs += webOut
+    }
+
+    // Release signing from the environment (CI decodes ANDROID_KEYSTORE_BASE64 into a file).
+    // Without it, the release build is signed with the debug key so it still installs for testing.
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('ANDROID_KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Owner's naming: <App>-<version>-<platform>-<arch>.<ext>; there's no native code, so one APK
+    // runs on every architecture.
+    applicationVariants.configureEach { variant ->
+        variant.outputs.configureEach {
+            outputFileName = "Fretbored-${variant.versionName}-android-universal${variant.buildType.name == 'release' ? '' : '-' + variant.buildType.name}.apk"
+        }
+    }
+}
+
+tasks.named('preBuild') { dependsOn copyWeb }

@@ -95,6 +95,38 @@ npm run dist       # → dist/Fretbored-<version>-linux-x86_64.AppImage
 The desktop build copies `index.html`, `css/`, `js/` and `assets/` into the app; the web
 version itself is unchanged and still needs no build step.
 
+## Android app
+
+Fretbored also comes as an Android app (Android 8 or newer). It doesn't bundle a browser: it shows
+the app in Android's own built-in WebView (the Chromium engine that Google Play keeps up to date), so
+the APK is only about 250 KB. Each build on GitHub (**Actions → Android app**, or a release) produces
+`Fretbored-<version>-android-universal.apk`. Install it by opening the file on the phone (allow
+"Install unknown apps" for your browser or file manager when Android asks). Later builds install
+over the old one and keep your settings.
+
+What the app adds over the website:
+
+- **Metronome with the screen off.** The metronome keeps playing with the screen locked or another
+  app in front. While it plays, a notification shows with a **Stop** button (allow notifications
+  when asked the first time). The back button leaves the app without stopping it.
+- **Sync folder** (**Settings → Android app → Choose sync folder…**). Settings, Trainer history and
+  streak are also saved to `settings.json.gz` in that folder, the same file the Linux desktop app
+  keeps in `~/.config/fretbored`. Sync the folder with Syncthing or similar to share settings with
+  your computers. Changes from other devices are loaded when the app comes back to the front, and the
+  newest save wins. If the folder already has settings when you choose it, the app asks which copy to keep.
+- The tuner's microphone works offline. **Export** saves backups through Android's "save as" dialog.
+
+Build it yourself (needs JDK 17+ and the Android SDK with platform 35):
+
+```
+cd android
+./gradlew assembleRelease   # → app/build/outputs/apk/release/Fretbored-<version>-android-universal.apk
+```
+
+Without the signing variables (`ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) a local build is signed with the debug key. It installs,
+but it can't update an APK from GitHub (or the other way round) without uninstalling first.
+
 ## Hosting on GitHub Pages
 
 The site is static, so GitHub Pages can serve it straight from the repository:

@@ -14,7 +14,7 @@ with user-visible changes — the owner asked for that.
 ## Hard constraints
 
 - **No dependencies, no build step** for the web app (the optional Linux desktop wrapper in `desktop/`
-  is the only npm/Electron part and never touches the web files). Plain HTML/CSS/JS. No npm packages, CDNs, fonts or network
+  is the only npm/Electron part, and the Android wrapper in `android/` the only Gradle part; neither touches the web files). Plain HTML/CSS/JS. No npm packages, CDNs, fonts or network
   requests at runtime.
 - **Must work when `index.html` is opened from disk (`file://`).** So scripts are classic
   `<script>` tags (no ES modules — they're blocked on file://), and there are no sound files: every
@@ -68,7 +68,7 @@ with user-visible changes — the owner asked for that.
   localStorage (once per run — `sessionStorage['fb-file-loaded']` — so a reload doesn't bring back the stale copy);
   with no file, localStorage is copied into it. On window focus main.js compares the file's mtime and sends
   `fb:settings-changed`; the page loads it and reloads (freezing its own save-on-unload). Meant for syncing the folder
-  between machines / a future Android app; newest save wins.
+  between machines / the Android app (same file and format); newest save wins.
 - **Closing** (any way — button, Alt+F4, WM): main.js cancels the first `close`, sends `fb:close`; the page fires
   `pagehide` (store.js flushes its debounced save), waits for the file write, answers `fb:closed-ok`; 1.5 s fallback.
 - **Paths:** Chromium's profile goes to `~/.local/state/fretbored/chromium` (`app.setPath('userData')`) — by default
@@ -102,6 +102,56 @@ with user-visible changes — the owner asked for that.
   for Electron (it rejects `--use-openssl-ca`). Wayland can be tried with `weston --backend=headless
   --socket=wl-test` + `WAYLAND_DISPLAY=wl-test XDG_SESSION_TYPE=wayland` (no GPU there: software compositing).
   Real 120 Hz and GPU behaviour can't be checked in the cloud container — ask the owner (Show frame rate).
+
+## Android app (WebView)
+
+- `android/` wraps the unchanged web app for Android (owner's request, 2026-12-02), **without bundling a browser**:
+  Android's system WebView (Chromium, updated by Google Play) draws it, so the APK is ~250 KB. Plain Java, no
+  libraries (no AndroidX, no Capacitor) — only the Android Gradle Plugin (8.13.2, Gradle 8.14.3 wrapper committed),
+  compileSdk/targetSdk 35, minSdk 26. Sideloaded for now (owner), not on the Play Store.
+- Files (`app/src/main/`): `MainActivity.java` (WebView, asset serving, bridge, pickers, permissions, system bars,
+  back), `MetronomeService.java`, `SyncFolder.java`, `assets/fb-android.js` (page side), `res/` (theme, adaptive
+  icon — foreground PNGs from `node tools/make-icons.js`, background `icon_bg` = the maskable icon's colour — and
+  the notification's vector icon). `app/build.gradle`'s `copyWeb` task copies `index.html`, `css/`, `js/`, `assets/`
+  into the APK's `assets/web/` at build time (a new top-level web folder must be added there, as in `desktop/copy-web.js`).
+- **Serving:** `shouldInterceptRequest` answers `https://appassets.androidplatform.net/…` (the host reserved for this)
+  from `assets/web/` — a secure origin, so `getUserMedia` (tuner) works with no network; localStorage persists per
+  origin, so **never change that host** (it would lose everyone's settings). `index.html` gets
+  `<script src="fb-android.js">` inserted before its first script as it is served. `app.js` `setupPwa` skips the
+  manifest and service worker when `window.fbAndroid` exists (a service worker's fetches would bypass the interception).
+- **Bridge:** `window.fbAndroid` (`@JavascriptInterface`, called on a WebView thread; UI work via `runOnUiThread`, file
+  IO on a single-thread executor). Native → page by `evaluateJavascript` of `fbAndroidSettingsChanged(text)`,
+  `fbAndroidFolderChosen({name, text|error})`, `fbAndroidBack()` (true = it closed a dialog/menu) and `FS.emit('metronome:stop')`.
+- **Metronome with the screen off** (owner's must-have): `metronome.js` emits `metronome:running` (true/false) and
+  listens for `metronome:stop`. While running, `MetronomeService` is a `mediaPlayback` foreground service (notification
+  with Stop, low-importance channel, POST_NOTIFICATIONS asked once) holding a partial wake lock; the WebView's renderer
+  keeps `RENDERER_PRIORITY_IMPORTANT` even when invisible (`setRendererPriorityPolicy(…, false)`); `onStop` only calls
+  `web.onPause()` when the metronome isn't playing; `FLAG_KEEP_SCREEN_ON` while it plays (WebView has no Wake Lock
+  API; the power button still turns the screen off). Back with it playing = `moveTaskToBack`. `configChanges` keeps
+  the activity (and WebView) on rotation. The beat timing itself is the page's (worker ticks + audio clock) — unchanged.
+- **Sync folder** (owner's must-have): Settings → Android app → Choose sync folder (Storage Access Framework tree,
+  persisted permission). `settings.json.gz` there = the desktop app's file (Backup-export layout, gzip). Page side
+  mirrors desktop `preload.js`: `setItem` of `fretbored:v1` is wrapped → `settingsWrite`; at launch the file wins once
+  per run (`sessionStorage['fb-file-loaded']`); `onResume` compares the file's last-modified and hands a changed file
+  over (`fbAndroidSettingsChanged`; ignored while the metronome plays so it isn't cut off; reload with `frozen` set).
+  Choosing a folder that already holds different settings asks (confirm): OK loads them, Cancel overwrites them. No
+  folder = localStorage only. SAF writes use mode `"wt"` (not atomic — a provider has no rename-over).
+- Also: `<input type=file>` → `onShowFileChooser` (`*/*`, phones mislabel .json); Backup export's blob download is
+  caught by a capturing click handler on `a[download]` → `saveFile` → `ACTION_CREATE_DOCUMENT`; `confirm`/`alert`
+  as plain AlertDialogs; outside links → the browser; edge-to-edge (API 30+) with the root padded by system bars,
+  cutout and keyboard, its background = the theme's `--bg` (sent by the page, kept in prefs for the next start).
+- **Building:** `cd android && ./gradlew assembleRelease` (needs `ANDROID_HOME`/`local.properties` and JDK 17+) →
+  `app/build/outputs/apk/release/Fretbored-<version>-android-universal.apk`. versionName = `desktop/package.json`'s
+  version; versionCode = `GITHUB_RUN_NUMBER` (1 locally) so CI builds always update. Release signing from env
+  (`ANDROID_KEYSTORE_FILE` + the three secrets), else the debug key. `.github/workflows/android.yml` builds on pushes
+  touching `android/` or the web files, uploads artifact `Fretbored-<version>-android-universal`, and on `v*` tags
+  creates-or-uploads to the release (desktop.yml does the same, so either can run first). The keystore must never
+  change, or installed apps refuse updates.
+- **Testing:** `node tests/android.browser.js` drives the page side in headless Chromium with the same serving and a
+  fake bridge (sync folder, metronome hook, export, back, bar colour). The native side can't run in the cloud
+  container (no KVM → no emulator): `./gradlew assembleRelease lintRelease` must pass, and the owner checks on the
+  phone (screen-off metronome, notification Stop, folder sync, tuner). In a fresh container the SDK installs with
+  the command-line tools from dl.google.com (`sdkmanager "platforms;android-35" "build-tools;35.0.0"`).
 
 ## Architecture
 
@@ -257,10 +307,11 @@ node tests/theory.test.js      # spelling, matching, voicings
 node tests/pitch.test.js       # tuner pitch-detector accuracy
 node tests/smoke.browser.js [screenshot-dir]   # headless Chromium, desktop + phone, every tab
 node tests/pwa.browser.js      # installable app: installability, precache list, offline, updates
+node tests/android.browser.js  # Android app, page side (fake native bridge)
 xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.electron.js   # desktop app (needs desktop/ npm ci)
 ```
 
-- Run all four before pushing; also `node --check js/*.js sw.js`. Run the desktop test too when `desktop/` changed.
+- Run all five before pushing; also `node --check js/*.js sw.js`. Run the desktop test too when `desktop/` changed, and `./gradlew assembleRelease lintRelease` in `android/` when it changed.
 - The PWA test needs a non-incognito profile (`launchPersistentContext`) — Chrome reports
   `in-incognito` and never allows installs in Playwright's default context.
 - The smoke test drives the app from `file://`, fakes the microphone with a generated A2 tone

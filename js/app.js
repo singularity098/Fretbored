@@ -258,6 +258,7 @@
   /* ---- Installable app (PWA): manifest, offline service worker, install button ---- */
   function setupPwa() {
     if (!/^https?:$/.test(location.protocol)) return; // nothing to install from file://
+    if (window.fbAndroid) return; // already an app: the Android wrapper serves the files itself
     const link = document.createElement('link');
     link.rel = 'manifest';
     link.href = 'manifest.webmanifest';

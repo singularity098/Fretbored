@@ -148,6 +148,7 @@
         eng.wake = null;
       }
       renderRunning();
+      FS.emit('metronome:running', true); // the Android app keeps playing with the screen off while this is on
     }
 
     function stop() {
@@ -173,7 +174,9 @@
       eng.wake = null;
       renderRunning();
       resetVisuals();
+      FS.emit('metronome:running', false);
     }
+    FS.on('metronome:stop', stop); // e.g. the Stop button in the Android app's notification
 
     function schedule() {
       if (!eng.running) return;

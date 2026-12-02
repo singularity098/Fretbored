@@ -1,0 +1,5 @@
+// The Android app: a WebView around the unchanged web app (see CLAUDE.md, "Android app").
+// No libraries, only the Android Gradle Plugin.
+plugins {
+    id 'com.android.application' version '8.13.2' apply false
+}
