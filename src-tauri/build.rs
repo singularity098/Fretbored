@@ -26,10 +26,10 @@ fn main() {
         copy(&root.join(item), &out.join(item));
         println!("cargo:rerun-if-changed=../{item}");
     }
-    // framerate.rs replaces two libdrm functions for libwebkit (to let WebKit find a 120/144 Hz
-    // screen and to count its vblank waits); the executable must export them for that.
+    // framerate.rs replaces libdrm functions for libwebkit (to let WebKit find a 120/144 Hz
+    // screen, and to see how far its search gets); the executable must export them for that.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
-        for sym in ["drmModeGetConnector", "drmWaitVBlank"] {
+        for sym in ["drmModeGetConnector", "drmModeGetEncoder", "drmWaitVBlank"] {
             println!("cargo:rustc-link-arg-bins=-Wl,--export-dynamic-symbol={sym}");
         }
     }

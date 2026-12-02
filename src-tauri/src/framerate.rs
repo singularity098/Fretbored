@@ -18,8 +18,12 @@
 //      monitor — matched by connector name (DP-1, HDMI-A-1…), else the only one, else the
 //      nearest size — the reported size is replaced by GDK's, so WebKit's exact match succeeds.
 //   2. The 60-fps preference is turned off.
-// drmWaitVBlank is interposed only to count calls: if it runs ~refresh-rate times a second,
-// WebKit is synced to the screen; if it never runs, WebKit is on its 60 fps timer.
+// WebKit looks for the screen once, when it first draws for a display, and keeps a 60 fps timer
+// for good if that fails. That can happen before main.rs gets to read the screens, so the
+// interposed drmModeGetConnector reads them itself if they haven't been read yet.
+// drmModeGetEncoder and drmWaitVBlank are interposed only to count calls and
+// record what WebKit saw (the overlay shows it): if drmWaitVBlank runs ~refresh-rate times a
+// second, WebKit is synced to the screen; if it never runs, WebKit is on its 60 fps timer.
 // The real libdrm functions are reached with dlsym(RTLD_NEXT).
 
 use std::ffi::{c_char, c_int, c_void, CStr};
@@ -56,6 +60,16 @@ pub struct DrmConnector {
     connection: c_int, // 1 = connected
     mm_width: u32,
     mm_height: u32,
+    subpixel: c_int,
+    count_modes: c_int,
+}
+
+/// The start of libdrm's drmModeEncoder.
+#[repr(C)]
+pub struct DrmEncoder {
+    encoder_id: u32,
+    encoder_type: u32,
+    crtc_id: u32,
 }
 
 /// The start of libdrm's drmModeRes.
@@ -98,6 +112,15 @@ static WAIT_ERRORS: AtomicU64 = AtomicU64::new(0);
 static LAST_WAIT_ERROR: AtomicI64 = AtomicI64::new(0);
 static CONNECTOR_CALLS: AtomicU64 = AtomicU64::new(0);
 static SIZES_FIXED: AtomicU64 = AtomicU64::new(0);
+static ENCODER_CALLS: AtomicU64 = AtomicU64::new(0);
+static LAST_CRTC: AtomicI64 = AtomicI64::new(-1);
+/// Connector lookups by WebKit before the screens had been read (no size fix possible).
+static EARLY_CALLS: AtomicU64 = AtomicU64::new(0);
+/// The screens have been read (update_monitors ran), so FIXES is valid.
+static READY: AtomicBool = AtomicBool::new(false);
+/// What WebKit last got for a connector paired with a GDK monitor (the overlay shows it):
+/// WebKit wants connected, an encoder, modes, and the size equal to GDK's.
+static SEEN: Mutex<Option<Value>> = Mutex::new(None);
 
 struct Fix {
     connector_id: u32,
@@ -120,20 +143,53 @@ pub unsafe extern "C" fn drmModeGetConnector(fd: c_int, connector_id: u32) -> *m
     if c.is_null() || !ENABLED.load(Ordering::Relaxed) {
         return c;
     }
+    // WebKit searches from the main thread; GDK can be asked there.
+    if !READY.load(Ordering::Relaxed) && gtk::is_initialized_main_thread() {
+        update_monitors();
+    }
+    if !READY.load(Ordering::Relaxed) {
+        EARLY_CALLS.fetch_add(1, Ordering::Relaxed);
+    }
     if let Ok(fixes) = FIXES.try_lock() {
         let conn = &mut *c;
         if let Some(f) = fixes
             .iter()
             .find(|f| f.connector_id == conn.connector_id && f.ctype == conn.connector_type && f.ctype_id == conn.connector_type_id)
         {
+            let before = [conn.mm_width, conn.mm_height];
             if conn.mm_width != f.w || conn.mm_height != f.h {
                 conn.mm_width = f.w;
                 conn.mm_height = f.h;
                 SIZES_FIXED.fetch_add(1, Ordering::Relaxed);
             }
+            if let Ok(mut seen) = SEEN.try_lock() {
+                *seen = Some(json!({
+                    "name": format!("{}-{}", type_name(conn.connector_type), conn.connector_type_id),
+                    "connected": conn.connection == 1,
+                    "encoder": conn.encoder_id,
+                    "modes": conn.count_modes,
+                    "mm": before,
+                    "gave": [conn.mm_width, conn.mm_height],
+                }));
+            }
         }
     }
     c
+}
+
+/// libwebkit's drmModeGetEncoder: passes through and records the CRTC it leads to.
+#[no_mangle]
+pub unsafe extern "C" fn drmModeGetEncoder(fd: c_int, encoder_id: u32) -> *mut DrmEncoder {
+    static REAL: AtomicUsize = AtomicUsize::new(0);
+    let p = lookup(&REAL, RTLD_NEXT, c"drmModeGetEncoder");
+    if p == 0 {
+        return std::ptr::null_mut();
+    }
+    let f: unsafe extern "C" fn(c_int, u32) -> *mut DrmEncoder = std::mem::transmute(p);
+    let e = f(fd, encoder_id);
+    ENCODER_CALLS.fetch_add(1, Ordering::Relaxed);
+    LAST_CRTC.store(if e.is_null() { -2 } else { (*e).crtc_id as i64 }, Ordering::Relaxed);
+    e
 }
 
 /// libwebkit's drmWaitVBlank: passes through and counts (the overlay shows the rate).
@@ -289,6 +345,7 @@ pub fn update_monitors() -> Vec<Value> {
         }));
     }
     *FIXES.lock().unwrap() = fixes;
+    READY.store(true, Ordering::Relaxed);
     list
 }
 
@@ -413,5 +470,9 @@ pub fn counters() -> Value {
         "lastWaitError": LAST_WAIT_ERROR.load(Ordering::Relaxed),
         "connectorCalls": CONNECTOR_CALLS.load(Ordering::Relaxed),
         "sizesFixed": SIZES_FIXED.load(Ordering::Relaxed),
+        "earlyCalls": EARLY_CALLS.load(Ordering::Relaxed),
+        "encoderCalls": ENCODER_CALLS.load(Ordering::Relaxed),
+        "lastCrtc": LAST_CRTC.load(Ordering::Relaxed),
+        "seen": SEEN.lock().ok().and_then(|s| s.clone()),
     })
 }

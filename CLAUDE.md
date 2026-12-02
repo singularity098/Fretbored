@@ -93,12 +93,19 @@ with user-visible changes — the owner asked for that.
   `--export-dynamic-symbol`) `drmModeGetConnector` — libwebkit binds to it, the real one comes via `dlsym(RTLD_NEXT)` —
   and rewrites the size of the connector paired with each GDK monitor (by plug name like `DP-1`, else the only screen,
   else nearest size; `update_monitors()` before the window is shown and on `monitors-changed`) to GDK's, and turns the
-  feature off through the WebKitFeature API (looked up with dlsym). `drmWaitVBlank` is interposed only to count calls
-  (0/s = WebKit on its timer). Check bindings with `LD_BIND_NOW=1 LD_DEBUG=bindings`. Upstream fixes (match by
+  feature off through the WebKitFeature API (looked up with dlsym). WebKit searches **once per display, when it first
+  draws**, and keeps the 60 fps timer for good if that fails — so `update_monitors()` runs at the start of `setup`, before
+  the web view is built, and the interposed `drmModeGetConnector` also reads the screens itself (main thread) if that
+  hasn't happened yet (suspected cause of the owner's Wayland run showing connector calls but no vblank waits, unconfirmed). A
+  toggled setting needs a restart. `drmModeGetEncoder` and `drmWaitVBlank` are interposed only to count calls and record
+  what WebKit saw (0 waits/s = WebKit on its timer); not `drmGetDevices2`, which Mesa calls too. libgstgl also binds
+  to the connector/encoder hooks (GBM path only). Check bindings with `LD_BIND_NOW=1 LD_DEBUG=bindings`. Upstream fixes (match by
   connector name, timer at the monitor's rate: WebKit PRs 78602/78603) aren't in Ubuntu 22.04's WebKit yet.
   Not verified on real hardware (the container has no /dev/dri) — the owner checks with the overlay.
 - **Frame-rate overlay** (Settings → Desktop app → Show frame rate, Ctrl+Shift+F, window.json `fps`): desktop.js
-  measures rAF intervals (fps, worst, slow frames, graph), polls `render_counters` (vblank waits/s) and
+  measures rAF intervals (fps, worst, slow frames, graph), polls `render_counters` (vblank waits/s; while not synced,
+  how far WebKit's search got: connector lookups, too-early ones, sizes fixed, encoder/CRTC, and the matched connector's
+  connected/encoder/modes/size as WebKit saw it) and
   `render_info` (WebKit version, backend, screens with GDK vs DRM sizes, the 60-fps preference, WEBKIT_* env). The
   page's WebGL GPU name is a fake "Apple GPU" in WebKit; `webkit://gpu` shows the real one.
 - **X11 vs Wayland:** the AppImage's GTK hook (linuxdeploy-plugin-gtk) exports `GDK_BACKEND=x11`, so by default the

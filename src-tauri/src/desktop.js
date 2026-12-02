@@ -305,6 +305,7 @@
   let info = null;
   let gpu = '';
   let sync = '';
+  let search = '';
   let lastCounters = null;
 
   function gpuName() {
@@ -360,6 +361,12 @@
         sync = waits > 1
           ? `screen vblank (DRM), ${Math.round(waits)}/s${errs ? `, ${errs} errors (last ${c.lastWaitError})` : ''}`
           : `60 fps timer — WebKit isn't synced to the screen${c.connectorCalls ? '' : ' (it never looked for it)'}`;
+        // How far WebKit's search for the screen got (framerate.rs), for when it fails.
+        const sn = c.seen;
+        search = `search: ${c.connectorCalls} connectors` +
+          `${c.earlyCalls ? ` (${c.earlyCalls} too early)` : ''} · ${c.sizesFixed} fixed · ${c.encoderCalls} encoders` +
+          `${c.encoderCalls ? `, crtc ${c.lastCrtc}` : ''}` +
+          (sn ? `\nWebKit saw ${sn.name}: ${sn.connected ? 'connected' : 'NOT connected'} · encoder ${sn.encoder} · ${sn.modes} modes · ${sn.mm.join('×')} → ${sn.gave.join('×')} mm` : '');
       }
       if (c) lastCounters = { t: now, c };
     }).catch(() => {});
@@ -375,7 +382,7 @@
     if (fpsEl) fpsEl.remove();
     fpsEl = null;
     lastCounters = null;
-    sync = '';
+    sync = search = '';
   }
 
   function draw() {
@@ -422,6 +429,7 @@
       `frame ${(sum / count).toFixed(1)} ms · worst ${worst.toFixed(1)} ms · slow ${slow}/${count}`,
       `sync: ${sync || '…'}`,
     ];
+    if (search && !/^screen vblank/.test(sync)) lines.push(search);
     if (info) {
       lines.push(`WebKitGTK ${info.webkit} · ${info.backend || '?'} · accel ${info.hwAccel || '?'}`);
       if (mon) {

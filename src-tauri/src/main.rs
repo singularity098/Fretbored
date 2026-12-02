@@ -740,6 +740,18 @@ fn main() {
             titlebar_colors
         ])
         .setup(move |app| {
+            // Before the web view exists: WebKit looks for the screen's vblank once, when it
+            // first draws, and the size fixes must be in place by then (framerate.rs; its
+            // drmModeGetConnector also reads the screens itself if this hasn't run yet).
+            #[cfg(target_os = "linux")]
+            {
+                framerate::update_monitors();
+                if let Some(screen) = gtk::gdk::Screen::default() {
+                    screen.connect_monitors_changed(|_| {
+                        framerate::update_monitors();
+                    });
+                }
+            }
             let mut config = app.config().app.windows[0].clone();
             config.visible = false; // shown once its size and place are restored
             if let Some(g) = geometry {
@@ -805,17 +817,6 @@ fn main() {
             }
             if zoom != 1.0 {
                 let _ = window.set_zoom(zoom);
-            }
-            // Before the window is shown: WebKit looks for the screen's vblank when it starts
-            // drawing, and the size fixes must be in place by then (framerate.rs).
-            #[cfg(target_os = "linux")]
-            {
-                framerate::update_monitors();
-                if let Some(screen) = gtk::gdk::Screen::default() {
-                    screen.connect_monitors_changed(|_| {
-                        framerate::update_monitors();
-                    });
-                }
             }
             let _ = window.show();
 
