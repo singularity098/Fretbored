@@ -57,7 +57,7 @@ with user-visible changes — the owner asked for that.
   in-page bar started a move there instead). Close → `window.__fbClose()` in the page (flushes the save) with a
   1.5 s fallback close.
 - **`src/desktop.js`** (injected via `initialization_script`, web files untouched; `main.rs` prepends
-  `window.__FB_DESKTOP = { settingsFile, settingsPath, zoom, wayland, waylandAvailable, waylandFailed }`):
+  `window.__FB_DESKTOP = { settingsFile, settingsPath, zoom, wayland, waylandAvailable, waylandFailed, fullRate, fps }`):
   - Themed classic `::-webkit-scrollbar`s. Also drops the `.topbar` backdrop-filter (WebKitGTK re-blurs
     it every scrolled frame → choppy scrolling).
   - Wheel scrolling: a wheel notch (wheelDelta multiple of 120; WebKitGTK scrolls only 71 px) is taken over and
@@ -65,7 +65,8 @@ with user-visible changes — the owner asked for that.
     page behind an open dialog). Touchpads/hi-res wheels, Ctrl and Shift keep the native behaviour.
   - Zoom: Ctrl +/=/−/0 and Ctrl+wheel (touchpad pinch deltas accumulated) step through browser zoom levels and call
     `set_zoom` (WebKit zoom level, saved in window.json, re-applied at launch); a toast shows the level.
-  - Settings → "Desktop app" section (only when `WAYLAND_DISPLAY` is set): the Native Wayland switch (see below).
+  - Settings → "Desktop app" section: Native Wayland (only when `WAYLAND_DISPLAY` is set), Full refresh rate and
+    Show frame rate (see below); all go through the `set_option` command.
   - Settings file: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to
     `settings_write` → `~/.config/fretbored/settings.json.gz` (`$XDG_CONFIG_HOME`; gzip via the `flate2` crate,
     already in Cargo.lock), in the Backup-export format (`{app, format, exported, settings}`), written atomically
@@ -83,10 +84,27 @@ with user-visible changes — the owner asked for that.
   monitor (written by that bug) falls back to the default size. Saved on close. The window is built hidden,
   restored, then shown; a position off every monitor is ignored. Wayland never gives apps their position, so there
   only size + maximised are restored. Minimised is not restored.
+- **120 Hz (`src/framerate.rs`):** WebKitGTK paces rAF/animation with a vblank monitor in the UI process
+  (`UIProcess/glib/DisplayVBlankMonitor*.cpp`): the DRM one (`drmWaitVBlank`, follows the screen) only if a connected
+  DRM connector's `mmWidth/mmHeight` EXACTLY equals `gdk_monitor_get_width_mm/height_mm`; otherwise a fixed 60 fps
+  timer (`WEBKIT_FORCE_VBLANK_TIMER` forces it; nothing raises it). Also the WebKit feature
+  `PreferPageRenderingUpdatesNear60FPS` (identifier without "Enabled"; default on) halves updates on 120 Hz. "Full refresh
+  rate" (window.json `fullRate`, default on): the binary defines and exports (`build.rs`:
+  `--export-dynamic-symbol`) `drmModeGetConnector` — libwebkit binds to it, the real one comes via `dlsym(RTLD_NEXT)` —
+  and rewrites the size of the connector paired with each GDK monitor (by plug name like `DP-1`, else the only screen,
+  else nearest size; `update_monitors()` before the window is shown and on `monitors-changed`) to GDK's, and turns the
+  feature off through the WebKitFeature API (looked up with dlsym). `drmWaitVBlank` is interposed only to count calls
+  (0/s = WebKit on its timer). Check bindings with `LD_BIND_NOW=1 LD_DEBUG=bindings`. Upstream fixes (match by
+  connector name, timer at the monitor's rate: WebKit PRs 78602/78603) aren't in Ubuntu 22.04's WebKit yet.
+  Not verified on real hardware (the container has no /dev/dri) — the owner checks with the overlay.
+- **Frame-rate overlay** (Settings → Desktop app → Show frame rate, Ctrl+Shift+F, window.json `fps`): desktop.js
+  measures rAF intervals (fps, worst, slow frames, graph), polls `render_counters` (vblank waits/s) and
+  `render_info` (WebKit version, backend, screens with GDK vs DRM sizes, the 60-fps preference, WEBKIT_* env). The
+  page's WebGL GPU name is a fake "Apple GPU" in WebKit; `webkit://gpu` shows the real one.
 - **X11 vs Wayland:** the AppImage's GTK hook (linuxdeploy-plugin-gtk) exports `GDK_BACKEND=x11`, so by default the
   app runs through XWayland, where WebKitGTK animates on a ~60 fps timer (owner on a 120 Hz screen: scrolling and
   the metronome's moving light looked 60 Hz) and vertical resizes flicker. The opt-in "Native Wayland" setting
-  (`set_wayland`, window.json `wayland`) makes `choose_backend()` set `GDK_BACKEND=wayland` before GTK starts.
+  (`set_option` key `wayland`, window.json `wayland`) makes `choose_backend()` set `GDK_BACKEND=wayland` before GTK starts.
   Crash guard: it writes `wayland-starting` in the state folder first and the page's `page_ready` call deletes it;
   if the marker is still there at the next launch, that launch goes back to X11, turns the setting off and the page
   shows a toast. Untested on a real Wayland session here (only the fallback was tested, with a bogus

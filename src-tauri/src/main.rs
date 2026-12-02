@@ -3,7 +3,8 @@
 // its size, position, maximised state and zoom), draws the title bar (a GTK widget above the
 // page, so the page's scrollbar ends below it), keeps the settings in ~/.config/fretbored/
 // (gzipped), sends outside links (GitHub) to the system browser and, on Linux, lets the tuner
-// use the microphone. desktop.js (injected into the page) adds wheel scrolling, zoom keys, the
+// use the microphone; framerate.rs lets WebKit run at a 120/144 Hz screen's rate. desktop.js
+// (injected into the page) adds wheel scrolling, zoom keys, a frame-rate overlay, the
 // theme colours for the title bar and the settings file.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -17,6 +18,9 @@ use std::{env, fs};
 use serde_json::{json, Value};
 use tauri::webview::NewWindowResponse;
 use tauri::{LogicalPosition, LogicalSize, Manager, Url, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+
+#[cfg(target_os = "linux")]
+mod framerate;
 
 /* ------------------------------------------------------------------------------ Paths */
 
@@ -126,6 +130,10 @@ struct Local {
     zoom: f64,
     /// Run on native Wayland instead of X11 (XWayland) — smoother on high-refresh screens.
     wayland: bool,
+    /// "Full refresh rate": lets WebKit follow a 120/144 Hz screen (framerate.rs). On by default.
+    full_rate: bool,
+    /// The frame-rate overlay (Ctrl+Shift+F).
+    fps: bool,
     /// The title bar's colours from the current theme, so the next launch starts with them.
     colors: Option<Value>,
 }
@@ -160,12 +168,14 @@ fn load_local() -> Local {
         geometry,
         zoom: num("zoom").filter(|z| (0.3..=3.0).contains(z)).unwrap_or(1.0),
         wayland: v.get("wayland").and_then(Value::as_bool).unwrap_or(false),
+        full_rate: v.get("fullRate").and_then(Value::as_bool).unwrap_or(true),
+        fps: v.get("fps").and_then(Value::as_bool).unwrap_or(false),
         colors: v.get("colors").filter(|c| c.is_object()).cloned(),
     }
 }
 
 fn write_local(local: &Local) {
-    let mut v = json!({ "zoom": local.zoom, "wayland": local.wayland });
+    let mut v = json!({ "zoom": local.zoom, "wayland": local.wayland, "fullRate": local.full_rate, "fps": local.fps });
     if let Some(geo) = local.geometry {
         v["width"] = json!(geo.w);
         v["height"] = json!(geo.h);
@@ -314,13 +324,56 @@ fn set_zoom(window: WebviewWindow, level: f64) {
     write_local(&local);
 }
 
-/// The "Native Wayland" switch in Settings; takes effect at the next launch.
+/// The switches in Settings → Desktop app: "wayland" (next launch), "fullRate" (now, fully
+/// after a restart) and "fps" (the frame-rate overlay).
 #[tauri::command]
-fn set_wayland(window: WebviewWindow, on: bool) {
+fn set_option(window: WebviewWindow, key: String, on: bool) {
     let state = window.state::<AppState>();
     let mut local = state.local.lock().unwrap();
-    local.wayland = on;
+    match key.as_str() {
+        "wayland" => local.wayland = on,
+        "fps" => local.fps = on,
+        "fullRate" => {
+            local.full_rate = on;
+            #[cfg(target_os = "linux")]
+            {
+                framerate::ENABLED.store(on, Ordering::Relaxed);
+                let _ = window.with_webview(move |w| {
+                    framerate::prefer_60fps(&w.inner(), Some(!on));
+                });
+            }
+        }
+        _ => return,
+    }
     write_local(&local);
+}
+
+/// Frame-rate overlay: WebKit version, display backend, screens and how WebKit paces frames
+/// (framerate.rs). Async so it can wait for the main thread, where GTK must be called.
+#[tauri::command]
+async fn render_info(window: WebviewWindow) -> Value {
+    #[cfg(target_os = "linux")]
+    {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _ = window.with_webview(move |w| {
+            let _ = tx.send(framerate::info(&w.inner()));
+        });
+        rx.recv_timeout(Duration::from_secs(2)).unwrap_or(Value::Null)
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = window;
+        Value::Null
+    }
+}
+
+/// The overlay polls this once a second: how often WebKit waited for the screen's vblank.
+#[tauri::command]
+fn render_counters() -> Value {
+    #[cfg(target_os = "linux")]
+    return framerate::counters();
+    #[cfg(not(target_os = "linux"))]
+    Value::Null
 }
 
 /// The page finished loading: a native-Wayland launch got this far, so it works.
@@ -658,9 +711,14 @@ fn main() {
             "wayland": local.wayland,
             "waylandAvailable": wayland_available,
             "waylandFailed": wayland_failed,
+            "fullRate": local.full_rate,
+            "fps": local.fps,
         }),
         include_str!("desktop.js")
     );
+    #[cfg(target_os = "linux")]
+    framerate::ENABLED.store(local.full_rate, Ordering::Relaxed);
+    let full_rate = local.full_rate;
     let geometry = local.geometry;
     let zoom = local.zoom;
     let colors = local.colors.clone().unwrap_or(Value::Null);
@@ -675,7 +733,9 @@ fn main() {
             window_control,
             settings_write,
             set_zoom,
-            set_wayland,
+            set_option,
+            render_info,
+            render_counters,
             page_ready,
             titlebar_colors
         ])
@@ -746,6 +806,17 @@ fn main() {
             if zoom != 1.0 {
                 let _ = window.set_zoom(zoom);
             }
+            // Before the window is shown: WebKit looks for the screen's vblank when it starts
+            // drawing, and the size fixes must be in place by then (framerate.rs).
+            #[cfg(target_os = "linux")]
+            {
+                framerate::update_monitors();
+                if let Some(screen) = gtk::gdk::Screen::default() {
+                    screen.connect_monitors_changed(|_| {
+                        framerate::update_monitors();
+                    });
+                }
+            }
             let _ = window.show();
 
             let w = window.clone();
@@ -760,7 +831,7 @@ fn main() {
             match_desktop_cursor();
 
             #[cfg(target_os = "linux")]
-            window.with_webview(|webview| {
+            window.with_webview(move |webview| {
                 use webkit2gtk::glib::Cast;
                 use webkit2gtk::{PermissionRequestExt, SettingsExt, WebViewExt};
                 let view = webview.inner();
@@ -771,6 +842,10 @@ fn main() {
                     // The metronome starts from a click, but sound that begins later (the
                     // trainer's notes, scheduled beats) must not be held back by autoplay rules.
                     settings.set_media_playback_requires_user_gesture(false);
+                }
+                // WebKit's "about 60 fps" preference halves page updates on a 120 Hz screen.
+                if full_rate {
+                    framerate::prefer_60fps(&view, Some(false));
                 }
                 // Only microphone requests (the tuner) and the list of microphones (its picker)
                 // are granted; everything else is denied.

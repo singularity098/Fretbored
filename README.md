@@ -66,10 +66,18 @@ whether it was maximised and the zoom level (**Ctrl +/−/0** or **Ctrl + mouse 
 `~/.local/state/fretbored/window.json` (on Wayland only the size, since Wayland doesn't let apps
 place their windows).
 
-On a Wayland desktop, **Settings → Desktop app → Native Wayland** runs the app on Wayland instead of
-through XWayland (the AppImage's default): smoother animation and scrolling at the screen's full
-refresh rate. It takes effect after a restart; if a launch on Wayland fails, the next launch goes back
-to X11 by itself.
+**Settings → Desktop app** has:
+
+- **Full refresh rate** (on): lets animation and scrolling follow a 120/144 Hz screen. WebKitGTK only
+  syncs to the screen when it can match it to a display connector by its exact size in millimetres,
+  and otherwise falls back to a 60 fps timer; it also prefers ~60 fps page updates. This switch works
+  around both.
+- **Show frame rate** (also **Ctrl+Shift+F**): a meter in the window's corner — frames per second, a
+  graph of frame times, whether WebKit is synced to the screen's vblank or on its 60 fps timer, and
+  the WebKitGTK version, display backend and screen details.
+- **Native Wayland** (only on a Wayland desktop): runs the app on Wayland instead of through XWayland
+  (the AppImage's default). It takes effect after a restart; if a launch on Wayland fails, the next
+  launch goes back to X11 by itself.
 
 Settings and progress are saved to `~/.config/fretbored/settings.json.gz` (the same JSON as
 **Settings → Backup → Export**, gzip-compressed — `zcat` shows it, and unpacked the web app can
