@@ -56,28 +56,24 @@ time you open the app.
 
 ## Linux desktop app
 
-Fretbored also comes as a native Linux app (built with [Tauri](https://tauri.app)) — the same app as
-the website, in its own window, no browser needed. Each build on GitHub
-(**Actions → Desktop app**, or a release) produces one file, `Fretbored-<version>-linux-x86_64.AppImage`:
-self-contained — `chmod +x` it and run it.
+Fretbored also comes as a native Linux app (built with [Electron](https://www.electronjs.org), so it
+runs on the same Chromium engine as Chrome) — the same app as the website, in its own window, no
+browser needed. Each build on GitHub (**Actions → Desktop app**, or a release) produces one file,
+`Fretbored-<version>-linux-x86_64.AppImage`: self-contained — `chmod +x` it and run it.
 
-The tuner can use the microphone in the desktop app too. The window remembers its size, position,
-whether it was maximised and the zoom level (**Ctrl +/−/0** or **Ctrl + mouse wheel**), in
+The tuner can use the microphone in the desktop app too. Animation and scrolling follow the
+screen's refresh rate (120/144 Hz included). The window remembers its size, position, whether it
+was maximised and the zoom level (**Ctrl +/−/0** or **Ctrl + mouse wheel**), in
 `~/.local/state/fretbored/window.json` (on Wayland only the size, since Wayland doesn't let apps
-place their windows).
+place their windows). **Ctrl+Shift+I** opens the developer tools.
 
 **Settings → Desktop app** has:
 
-- **Full refresh rate** (on): lets animation and scrolling follow a 120/144 Hz screen. WebKitGTK only
-  syncs to the screen when it can match it to a display connector by its exact size in millimetres,
-  and otherwise falls back to a 60 fps timer; it also prefers ~60 fps page updates. This switch works
-  around both.
+- **Native Wayland** (on; only shown on a Wayland desktop): runs the app on Wayland directly. Turn it
+  off to run it through XWayland instead. It takes effect after a restart; if a launch on Wayland
+  fails, the next launch goes back to X11 by itself.
 - **Show frame rate** (also **Ctrl+Shift+F**): a meter in the window's corner — frames per second, a
-  graph of frame times, whether WebKit is synced to the screen's vblank or on its 60 fps timer, and
-  the WebKitGTK version, display backend and screen details.
-- **Native Wayland** (only on a Wayland desktop): runs the app on Wayland instead of through XWayland
-  (the AppImage's default). It takes effect after a restart; if a launch on Wayland fails, the next
-  launch goes back to X11 by itself.
+  graph of frame times, the screen's refresh rate, and whether Chromium draws with the GPU.
 
 Settings and progress are saved to `~/.config/fretbored/settings.json.gz` (the same JSON as
 **Settings → Backup → Export**, gzip-compressed — `zcat` shows it, and unpacked the web app can
@@ -87,15 +83,16 @@ folder). When the file changes on disk, the app picks it up the next time its wi
 front. The newest save wins — the app doesn't merge two computers' changes, so avoid changing
 settings on two machines at the same time.
 
-Build it yourself (needs Rust and `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev`):
+Build it yourself (needs Node.js 22):
 
 ```
-cd src-tauri
-cargo build --release            # → target/release/fretbored
-cargo install tauri-cli --version "^2" --locked && cargo tauri build   # + the AppImage
+cd desktop
+npm ci
+npm start          # run it from the repository's files
+npm run dist       # → dist/Fretbored-<version>-linux-x86_64.AppImage
 ```
 
-The desktop build copies `index.html`, `css/`, `js/` and `assets/` into the binary; the web
+The desktop build copies `index.html`, `css/`, `js/` and `assets/` into the app; the web
 version itself is unchanged and still needs no build step.
 
 ## Hosting on GitHub Pages
@@ -119,7 +116,7 @@ Live site: **https://singularity098.github.io/fretbored/**
 - `node tests/pwa.browser.js` — installable-app test (installability, offline, updates) over a local server.
 - `node tools/screenshots.js [tab ...]` — re-captures the README screenshots in `docs/screenshots/` (default settings, desktop + phone).
 - `node tools/make-icons.js` — re-renders the PNG app icons from `assets/icon.svg` / `assets/icon-maskable.svg`.
-- `src-tauri/` — the Linux desktop wrapper (see *Linux desktop app*).
+- `desktop/` — the Linux desktop wrapper (see *Linux desktop app*); `xvfb-run -a node tests/desktop.electron.js` tests it (after `npm ci` there).
 - `CLAUDE.md` — architecture, conventions and hard-won browser notes for AI-assisted development.
 
 | File | Purpose |

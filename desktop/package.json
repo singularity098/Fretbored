@@ -1,0 +1,48 @@
+{
+  "name": "fretbored",
+  "productName": "Fretbored",
+  "version": "1.0.0",
+  "description": "Guitar and bass practice: scales, chords, arpeggios, trainer, tuner, metronome",
+  "homepage": "https://singularity098.github.io/fretbored/",
+  "repository": "github:singularity098/fretbored",
+  "author": "singularity098",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "desktopName": "fretbored.desktop",
+  "scripts": {
+    "start": "electron .",
+    "dist": "node copy-web.js && electron-builder --linux AppImage --x64 --publish never"
+  },
+  "build": {
+    "appId": "io.github.singularity098.fretbored",
+    "productName": "Fretbored",
+    "executableName": "fretbored",
+    "artifactName": "Fretbored-${version}-linux-x86_64.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "titlebar-preload.js",
+      "titlebar.html",
+      "web/**/*"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "linux": {
+      "target": "AppImage",
+      "category": "Audio;Music",
+      "icon": "../assets/icons/icon-512.png",
+      "synopsis": "Guitar and bass practice",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "devDependencies": {
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0"
+  }
+}

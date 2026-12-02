@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- The window's title bar: its own view above the page (main.js), so the page's scrollbar ends
+     below it. Buttons only, no app name (owner: the header already shows it); coloured by the
+     app theme. Drag to move, double-click to maximise. -->
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<style>
+  :root { --bg: #0e1014; --text: #e8eaf0; --muted: #9aa0ae; --hover: #1d2129; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); user-select: none; }
+  body { display: flex; justify-content: flex-end; -webkit-app-region: drag; }
+  button { -webkit-app-region: no-drag; width: 46px; height: 100%; border: 0; padding: 0; background: transparent;
+    color: var(--muted); display: grid; place-items: center; cursor: default; outline: none; }
+  button:hover { background: var(--hover); color: var(--text); }
+  button.close:hover { background: #c42b1c; color: #fff; }
+  svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.1; fill: none; shape-rendering: crispEdges; }
+  .restore { display: none; }
+  body.max .maxi { display: none; }
+  body.max .restore { display: block; }
+</style>
+</head>
+<body>
+  <button data-a="minimize" title="Minimise"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+  <button data-a="maximize" title="Maximise"><svg class="maxi" viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg><svg class="restore" viewBox="0 0 10 10"><rect x=".5" y="2.5" width="7" height="7"/><path d="M2.5 2.5v-2h7v7h-2"/></svg></button>
+  <button data-a="close" class="close" title="Close"><svg viewBox="0 0 10 10" style="shape-rendering:auto"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
+<script>
+  const t = window.titlebar;
+  const setColors = (c) => {
+    if (!c) return;
+    for (const k of ['bg', 'text', 'muted', 'hover']) if (c[k]) document.documentElement.style.setProperty('--' + k, c[k]);
+  };
+  setColors(t.init.colors);
+  t.onColors(setColors);
+  const setMax = (m) => document.body.classList.toggle('max', !!m);
+  setMax(t.init.maximized);
+  t.onMaximized(setMax);
+  for (const b of document.querySelectorAll('button')) b.addEventListener('click', () => t.action(b.dataset.a));
+</script>
+</body>
+</html>

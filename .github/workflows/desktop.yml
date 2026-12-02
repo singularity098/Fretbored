@@ -1,6 +1,6 @@
-# Builds the Linux desktop app (Tauri) as one AppImage, Fretbored-<version>-linux-x86_64.AppImage.
+# Builds the Linux desktop app (Electron) as one AppImage, Fretbored-<version>-linux-x86_64.AppImage.
 # Desktop packages are named <App>-<version>-<platform>-<architecture>.<ext>; an AppImage leaves
-# out the platform (it is always Linux). The version comes from src-tauri/tauri.conf.json.
+# out the platform (it is always Linux). The version comes from desktop/package.json.
 # Runs when the desktop wrapper or the web app changes on main, or by hand (Actions → Desktop app →
 # Run workflow). Download the result from the run's "Artifacts". Pushing a tag like v1.2.0 also
 # attaches it to a GitHub release. The web app on GitHub Pages is not affected.
@@ -11,42 +11,33 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['src-tauri/**', 'index.html', 'css/**', 'js/**', 'assets/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'index.html', 'css/**', 'js/**', 'assets/**', '.github/workflows/desktop.yml']
 
 permissions:
   contents: write
 
 jobs:
   linux:
-    # The oldest supported Ubuntu, so the AppImage runs on older glibc versions too.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - name: System libraries
-        # The AppImage carries every GStreamer plugin installed here, and GStreamer checks each
-        # of them on the first sound after every launch. The app only plays generated audio and
-        # records the microphone, so base + good + the sound-server plugins are enough —
-        # plugins-bad and libav (hundreds of codecs) only made the first sound late.
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf file jq \
-            gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-            gstreamer1.0-pulseaudio gstreamer1.0-alsa
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
         with:
-          workspaces: src-tauri
-      - name: Tauri CLI
-        run: cargo install tauri-cli --version "^2" --locked
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install
+        working-directory: desktop
+        run: npm ci
       - name: Build
-        working-directory: src-tauri
-        run: cargo tauri build --bundles appimage
+        working-directory: desktop
+        run: npm run dist
       - name: Collect
         run: |
-          VERSION=$(jq -r .version src-tauri/tauri.conf.json)
+          VERSION=$(node -p "require('./desktop/package.json').version")
           mkdir out
           # <App>-<version>-<platform>-<architecture>, for the file and the artifact alike
-          cp src-tauri/target/release/bundle/appimage/*.AppImage "out/Fretbored-${VERSION}-linux-x86_64.AppImage"
+          cp "desktop/dist/Fretbored-${VERSION}-linux-x86_64.AppImage" out/
           echo "PKG=Fretbored-${VERSION}-linux-x86_64" >> "$GITHUB_ENV"
           ls -la out
       - uses: actions/upload-artifact@v4

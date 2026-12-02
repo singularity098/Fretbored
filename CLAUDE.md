@@ -13,8 +13,8 @@ with user-visible changes — the owner asked for that.
 
 ## Hard constraints
 
-- **No dependencies, no build step** for the web app (the optional Linux desktop wrapper in `src-tauri/`
-  is the only Rust/Cargo part and never touches the web files). Plain HTML/CSS/JS. No npm packages, CDNs, fonts or network
+- **No dependencies, no build step** for the web app (the optional Linux desktop wrapper in `desktop/`
+  is the only npm/Electron part and never touches the web files). Plain HTML/CSS/JS. No npm packages, CDNs, fonts or network
   requests at runtime.
 - **Must work when `index.html` is opened from disk (`file://`).** So scripts are classic
   `<script>` tags (no ES modules — they're blocked on file://), and there are no sound files: every
@@ -36,127 +36,72 @@ with user-visible changes — the owner asked for that.
 - Install button (`#install-app`) shows only when Chrome-family browsers fire `beforeinstallprompt`;
   Firefox/Safari install from their menus (README explains).
 
-## Linux desktop app (Tauri)
+## Linux desktop app (Electron)
 
-- `src-tauri/` wraps the unchanged web app in a native window (owner's request; the web version must
-  stay as it is). `build.rs` copies `index.html`, `css/`, `js/`, `assets/` into `src-tauri/web/`
-  (gitignored; `beforeBuildCommand` creates it first because `cargo tauri build` checks it exists before
-  build.rs runs), which `tauri.conf.json` (`frontendDist`) embeds in the binary — so a new top-level
-  web folder must be added to `WEB` in `build.rs`. No JS changes are needed for the desktop: the page
-  loads from `tauri://localhost`, so `setupPwa` skips the manifest/service worker like on `file://`.
-- **Title bar (native, `titlebar` module in `main.rs`):** the window is `decorations: false`; a 32px GTK `EventBox`
-  is packed at the top of the window's `default_vbox()`, above the web view — so the page's scrollbar ends below
-  it (an in-page bar always had the page scrollbar running up past the close button, whatever the CSS). Only
-  minimise/maximise/close (no app name — owner: redundant with the header), icons drawn with cairo in the CSS
-  colour. Colours: a `CssProvider` fed by the `titlebar_colors` command (desktop.js sends `--bg`, `--text`,
-  `--text-2`, `--surface-2`, `--border` at load and when `<html data-theme>` changes; values are filtered to plain
-  colour characters) — also sets the web view's background colour; the last colours are kept in window.json so the
-  next launch starts with them. Move starts after 4 px of drag (starting `begin_move_drag` on the press handed
-  the pointer to the WM, and a double-click — maximise — never arrived). Its top 5 px / corners call
-  `begin_resize_drag` themselves (tao's frameless-window edge resizing still covers the other edges; the old
-  in-page bar started a move there instead). Close → `window.__fbClose()` in the page (flushes the save) with a
-  1.5 s fallback close.
-- **`src/desktop.js`** (injected via `initialization_script`, web files untouched; `main.rs` prepends
-  `window.__FB_DESKTOP = { settingsFile, settingsPath, zoom, wayland, waylandAvailable, waylandFailed, fullRate, fps }`):
-  - Themed classic `::-webkit-scrollbar`s. Also drops the `.topbar` backdrop-filter (WebKitGTK re-blurs
-    it every scrolled frame → choppy scrolling).
-  - Wheel scrolling: a wheel notch (wheelDelta multiple of 120; WebKitGTK scrolls only 71 px) is taken over and
-    glides 2× as far (exponential easing, accumulates notches, picks the nearest scrollable ancestor, never the
-    page behind an open dialog). Touchpads/hi-res wheels, Ctrl and Shift keep the native behaviour.
-  - Zoom: Ctrl +/=/−/0 and Ctrl+wheel (touchpad pinch deltas accumulated) step through browser zoom levels and call
-    `set_zoom` (WebKit zoom level, saved in window.json, re-applied at launch); a toast shows the level.
-  - Settings → "Desktop app" section: Native Wayland (only when `WAYLAND_DISPLAY` is set), Full refresh rate and
-    Show frame rate (see below); all go through the `set_option` command.
-  - Settings file: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to
-    `settings_write` → `~/.config/fretbored/settings.json.gz` (`$XDG_CONFIG_HOME`; gzip via the `flate2` crate,
-    already in Cargo.lock), in the Backup-export format (`{app, format, exported, settings}`), written atomically
-    (symlinked file followed). An older plain `settings.json` is read when there's no .gz and deleted after the
-    first .gz write. At launch the file
-    overrides localStorage (once per run — `sessionStorage['fb-file-loaded']` — so a reload doesn't bring back the
-    stale embedded copy); with no file, localStorage is copied into it. On window focus `main.rs` compares the
-    file's mtime and calls `__fbSettingsChanged(text)`, which loads a changed file and reloads (freezing the page's
-    own save-on-unload). Meant for syncing the folder between machines / a future Android app; newest save wins.
-- **Window state:** `~/.local/state/fretbored/window.json` (`$XDG_STATE_HOME`, kept out of the synced config
-  folder) — logical size, position, maximised flag, zoom, the Wayland choice and title-bar colours. Geometry is
-  recorded 400 ms after the last move/resize (debounced) and only while not maximised/minimised: GTK reports the
-  maximised size before the maximised state, so recording at once saved the full-screen size as the normal size
-  (un-maximising after a relaunch stayed full size). A saved maximised window whose "normal" size covers the
-  monitor (written by that bug) falls back to the default size. Saved on close. The window is built hidden,
-  restored, then shown; a position off every monitor is ignored. Wayland never gives apps their position, so there
-  only size + maximised are restored. Minimised is not restored.
-- **120 Hz (`src/framerate.rs`):** WebKitGTK paces rAF/animation with a vblank monitor in the UI process
-  (`UIProcess/glib/DisplayVBlankMonitor*.cpp`): the DRM one (`drmWaitVBlank`, follows the screen) only if a connected
-  DRM connector's `mmWidth/mmHeight` EXACTLY equals `gdk_monitor_get_width_mm/height_mm`; otherwise a fixed 60 fps
-  timer (`WEBKIT_FORCE_VBLANK_TIMER` forces it; nothing raises it). Also the WebKit feature
-  `PreferPageRenderingUpdatesNear60FPS` (identifier without "Enabled"; default on) halves updates on 120 Hz. "Full refresh
-  rate" (window.json `fullRate`, default on): the binary defines and exports (`build.rs`:
-  `--export-dynamic-symbol`) `drmModeGetConnector` — libwebkit binds to it, the real one comes via `dlsym(RTLD_NEXT)` —
-  and rewrites the size of the connector paired with each GDK monitor (by plug name like `DP-1`, else the only screen,
-  else nearest size; `update_monitors()` before the window is shown and on `monitors-changed`) to GDK's, and turns the
-  feature off through the WebKitFeature API (looked up with dlsym). WebKit searches **once per display, when it first
-  draws**, and keeps the 60 fps timer for good if that fails — so `update_monitors()` runs at the start of `setup`, before
-  the web view is built, and the interposed `drmModeGetConnector` also reads the screens itself (main thread) if that
-  hasn't happened yet (suspected cause of the owner's Wayland run showing connector calls but no vblank waits, unconfirmed). A
-  toggled setting needs a restart. `drmModeGetEncoder` and `drmWaitVBlank` are interposed only to count calls and record
-  what WebKit saw (0 waits/s = WebKit on its timer); not `drmGetDevices2`, which Mesa calls too. libgstgl also binds
-  to the connector/encoder hooks (GBM path only). Check bindings with `LD_BIND_NOW=1 LD_DEBUG=bindings`. Upstream fixes (match by
-  connector name, timer at the monitor's rate: WebKit PRs 78602/78603) aren't in Ubuntu 22.04's WebKit yet.
-  Not verified on real hardware (the container has no /dev/dri) — the owner checks with the overlay.
-- **Frame-rate overlay** (Settings → Desktop app → Show frame rate, Ctrl+Shift+F, window.json `fps`): desktop.js
-  measures rAF intervals (fps, worst, slow frames, graph), polls `render_counters` (vblank waits/s; while not synced,
-  how far WebKit's search got: connector lookups, too-early ones, sizes fixed, encoder/CRTC, and the matched connector's
-  connected/encoder/modes/size as WebKit saw it) and
-  `render_info` (WebKit version, backend, screens with GDK vs DRM sizes, the 60-fps preference, WEBKIT_* env),
-  plus a "GTK:" line (`watch_paints` in framerate.rs: web-view draws/s vs frame-clock cycles/s, draw-cycle time,
-  GTK's refresh interval). Why it matters: WebKit hands each page frame to the UI process and only renders the
-  next after GTK3 has painted it (`AcceleratedBackingStore::paint` → `frameDone`), so vblank waits can run at
-  120/s while a *moving* page shows 60 (owner, Wayland 4K-ish scale 2: 120 fps idle, 60 when scrolling/metronome).
-  The overlay then showed GTK at 59 cycles/s, 2 ms draws, refresh 16.7 ms on both Wayland and X11: GTK 3's idle frame
-  clock waits one "refresh interval" between cycles, taken from the previous frame's `GdkFrameTimings`, which the
-  backend only fills when the compositor reports the frame shown — never for a GL-drawn window on Wayland
-  (eglSwapBuffers commits itself, no frame callback), so it stays at the built-in 16.7 ms. `pace_gtk` (after-paint,
-  "Full refresh rate" only) writes the window's monitor interval into the current timings (opaque struct: offset 56,
-  checked against the public getters first; overlay says "pacing fixed" or "FAILED"). If a backend later fills the
-  timings itself (shm path / X11 frame sync), its value wins — tested: Xvfb with a fake 120 Hz went 60 → 120 cycles/s;
-  weston headless (shm path) overwrote it with its own 60 Hz as expected. Real GL-on-Wayland: owner to verify. The
-  page's WebGL GPU name is a fake "Apple GPU" in WebKit; `webkit://gpu` shows the real one.
-- **X11 vs Wayland:** the AppImage's GTK hook (linuxdeploy-plugin-gtk) exports `GDK_BACKEND=x11`, so by default the
-  app runs through XWayland, where WebKitGTK animates on a ~60 fps timer (owner on a 120 Hz screen: scrolling and
-  the metronome's moving light looked 60 Hz) and vertical resizes flicker. The opt-in "Native Wayland" setting
-  (`set_option` key `wayland`, window.json `wayland`) makes `choose_backend()` set `GDK_BACKEND=wayland` before GTK starts.
-  Crash guard: it writes `wayland-starting` in the state folder first and the page's `page_ready` call deletes it;
-  if the marker is still there at the next launch, that launch goes back to X11, turns the setting off and the page
-  shows a toast. Untested on a real Wayland session here (only the fallback was tested, with a bogus
-  `WAYLAND_DISPLAY`) — ask the owner. Making it the default needs their confirmation that it works.
-- Microphone list for the tuner's picker: WebKitGTK asks permission for `enumerateDevices` labels
-  (`DeviceInfoPermissionRequest`) — granted along with `UserMediaPermissionRequest`.
-- Testing the window under Xvfb: run `openbox` too (apt) or maximise/move/resize do nothing; `xdotool` drags need
-  small `mousemove_relative` steps with short sleeps, a single jump doesn't start a drag.
-- **Cursor:** the AppImage's GTK hook can leave GTK on Adwaita 24 px; `match_desktop_cursor` applies
-  `XCURSOR_THEME` / `XCURSOR_SIZE` when GTK still has the default (owner saw a smaller pointer; not verified here).
-- **Sound in the AppImage:** WebKitGTK's Web Audio needs GStreamer, which an AppImage doesn't carry unless `bundle.linux.appimage.bundleMediaFramework` is true (set) — the CI workflow installs the gstreamer packages for that. `main.rs` also turns off the media-playback user-gesture requirement. Not testable on real hardware in the cloud container — ask the owner to verify on device (a pulseaudio null sink + `module-sine-source` under Xvfb does exercise playback and the tuner).
-- **First-sound delay (fixed):** Tauri's GStreamer AppRun hook sets `GST_REGISTRY_REUSE_PLUGIN_SCANNER=no` and the
-  plugins live under the AppImage mount, whose path changes every launch, so GStreamer re-checked every bundled
-  plugin (one helper process each) on the first sound — seconds of silence and crackle. `setup_gstreamer()` in
-  `main.rs` (only when `$APPIMAGE` is set) sets `GST_REGISTRY_REUSE_PLUGIN_SCANNER=yes` and a private registry
-  (`~/.cache/fretbored/gstreamer-registry.bin`), and CI bundles only plugins-base/good + pulseaudio/alsa (no
-  plugins-bad/libav — the app needs no codecs). Testing the AppDir by running `AppRun` directly: set `APPDIR`
-  yourself (the AppImage runtime does), or the hook's scanner path is wrong.
-- `src/main.rs` creates the window from the config (`"create": false`), sends http(s) links to
-  `xdg-open` (`on_navigation` / `on_new_window`), and on Linux enables WebKitGTK media streams and
-  grants only user-media permission requests — otherwise the tuner's `getUserMedia` is refused.
-- Build: `cd src-tauri && cargo build --release` (the `custom-protocol` feature is on by default, so a
-  plain cargo build embeds the files) or `cargo tauri build` for the AppImage (the only package — owner dropped
-  the .deb and the bare binary). Needs
-  `libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev` (+ `patchelf file` for bundles; in cloud sessions
-  `apt-get update` first). `.github/workflows/desktop.yml` builds on Ubuntu 22.04 and uploads
-  `Fretbored-<version>-linux-x86_64.AppImage` as the artifact `Fretbored-<version>-linux-x86_64` (owner's naming:
-  `<App>-<version>-<platform>-<arch>.<ext>`, AppImages included since 2026-12-01; version from `tauri.conf.json`);
-  release on a `v*` tag.
-- **Version trap:** `Cargo.lock` pins tauri-macros 2.6.3 / tauri-build+codegen 2.7.6 — tauri-macros 2.8
-  emits `Error::UnexpectedMenuKind`, which tauri 2.11.x doesn't have, so `cargo update` breaks the build.
-- Smoke-check under Xvfb: `xvfb-run -a ./target/release/fretbored`, screenshot with ImageMagick
-  `import -window root`, click with `xdotool`.
+- `desktop/` wraps the unchanged web app in an Electron window (owner's request; the web version must
+  stay as it is). It replaced a Tauri/WebKitGTK wrapper on 2026-12-02: after many attempts WebKitGTK still
+  animated and scrolled at 60 fps on the owner's 120 Hz screen (its rAF pacing, GTK 3's frame clock), so the
+  owner asked for Chromium instead. The Tauri code (`src-tauri/`, incl. the DRM/vblank interposing) is in git
+  history before that date if ever needed. Electron is the only npm dependency in the repo, and only here.
+- Files: `main.js` (main process), `preload.js` (page bridge + page-side code), `titlebar.html` +
+  `titlebar-preload.js`, `copy-web.js` (copies `index.html`, `css/`, `js/`, `assets/` into `desktop/web/`,
+  gitignored, for packaging — a new top-level web folder must be added there). Unpackaged (`npm start`) it
+  loads the repo's own `../index.html`, so web edits show without copying. The page loads from `file://`, so
+  `setupPwa` skips the manifest/service worker.
+- **Window:** a frameless `BaseWindow` with two `WebContentsView`s: the 32px title bar on top and the page below
+  it — so the page's scrollbar ends below the bar (owner's requirement; an in-page bar had the scrollbar running
+  past the close button). Bar: buttons only (no app name — owner: redundant with the header), `-webkit-app-region:
+  drag` (double-click maximises), coloured from the theme: `preload.js` sends `--bg`, `--text`, `--text-2`,
+  `--surface-2`, `--border` at load and when `<html data-theme>` changes (main.js filters them to plain colour
+  characters), kept in window.json for the next launch's first paint. Chromium's frameless window resizes from its
+  edges itself, the bar's top edge included.
+- **Page code** (`pageMain` in preload.js) runs in the page's world via `contextBridge.executeInMainWorld`, before
+  the app's scripts; it talks to main.js only through `window.fbDesktop` (contextIsolation + sandbox on, no Node in
+  the page). It: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to the settings file;
+  zoom keys (Ctrl +/=/−/0, Ctrl+wheel with touchpad pinch accumulated; main.js applies `setZoomFactor`, saves it);
+  themed `::-webkit-scrollbar`s; Settings → Backup note with the file path and a "Desktop app" section (Native
+  Wayland, Show frame rate); the frame-rate overlay (Ctrl+Shift+F: rAF fps/worst/graph + screen Hz, Electron/Chromium
+  versions, platform and GPU feature status from `fb:render-info`); the close handshake. Ctrl+Shift+I = devtools.
+- **Settings file:** `~/.config/fretbored/settings.json.gz` (`$XDG_CONFIG_HOME`), the Backup-export format
+  (`{app, format, exported, settings}`), gzip, written atomically (symlinked file followed). An older plain
+  `settings.json` is read when there's no .gz and deleted after the first .gz write. At launch the file overrides
+  localStorage (once per run — `sessionStorage['fb-file-loaded']` — so a reload doesn't bring back the stale copy);
+  with no file, localStorage is copied into it. On window focus main.js compares the file's mtime and sends
+  `fb:settings-changed`; the page loads it and reloads (freezing its own save-on-unload). Meant for syncing the folder
+  between machines / a future Android app; newest save wins.
+- **Closing** (any way — button, Alt+F4, WM): main.js cancels the first `close`, sends `fb:close`; the page fires
+  `pagehide` (store.js flushes its debounced save), waits for the file write, answers `fb:closed-ok`; 1.5 s fallback.
+- **Paths:** Chromium's profile goes to `~/.local/state/fretbored/chromium` (`app.setPath('userData')`) — by default
+  it would land in `~/.config/Fretbored`, next to the synced folder. Window state: `~/.local/state/fretbored/window.json`
+  (`$XDG_STATE_HOME`) — normal bounds (`getNormalBounds`, recorded 400 ms after moves settle), maximised, zoom,
+  `wayland`, `fps`, title-bar colours. A position off every screen is ignored; on Wayland no position is kept (apps
+  never get one). A saved maximised window whose normal size covers the screen falls back to the default size.
+- **Wayland:** Electron 45 / Chromium runs natively on Wayland by itself when `XDG_SESSION_TYPE=wayland`. Only the
+  `--ozone-platform=` command-line flag changes that — `app.commandLine.appendSwitch('ozone-platform')` in main.js is
+  **too late** (tested: ignored). So the "Native Wayland" setting (window.json `wayland`, default on) relaunches the
+  app with `--ozone-platform=x11|wayland` when the running platform differs (`app.relaunch`, from `$APPIMAGE` when
+  set — the AppImage's mount disappears when the first process exits). A flag given by hand wins. Crash guard:
+  `wayland-starting` marker in the state folder before a Wayland start, deleted by `fb:page-ready`; still there at the
+  next launch → X11, setting off, toast.
+- Permissions: only `media` without video (tuner microphone + its device list); `autoplay-policy=no-user-gesture-required`
+  (that switch does work from main.js); `backgroundThrottling: false` so the metronome keeps time behind other windows.
+  Outside links (`setWindowOpenHandler`, `will-navigate`) go to `shell.openExternal`.
+- **Packaging:** electron-builder (`npm run dist` → `desktop/dist/Fretbored-<version>-linux-x86_64.AppImage`, owner's
+  naming `<App>-<version>-<platform>-<arch>.<ext>`; version from `desktop/package.json`). `publish: null` (otherwise it
+  fails computing update info). `desktopName`/`syncDesktopName` make WM_CLASS `fretbored` match the .desktop file.
+  Chromium's sandbox inside an AppImage: electron-builder 26's AppRun probes `unshare -Ur true` and adds `--no-sandbox`
+  only when user namespaces are blocked (Ubuntu 24.04 AppArmor) — no custom launcher needed. No GStreamer, no system
+  WebKit: audio and media are Chromium's own. ~120 MB. `.github/workflows/desktop.yml` builds on Ubuntu 22.04
+  (`npm ci && npm run dist`), uploads the artifact `Fretbored-<version>-linux-x86_64`, and releases on a `v*` tag.
+- Versions are pinned exactly (`electron` 45.5.0, `electron-builder` 26.18.0) with `package-lock.json` committed.
+- **Testing:** `tests/desktop.electron.js` (Playwright's `_electron`, throwaway HOME): title bar, settings file,
+  theme colours, zoom, overlay, mic permission, audio, links, close-flush, restore, sync-on-focus, and with `openbox`
+  + `xdotool` installed (apt) drag/resize/double-click/maximise. Run `xvfb-run -a -s "-screen 0 1600x1000x24" node
+  tests/desktop.electron.js` after `npm ci` in `desktop/` (`node node_modules/electron/install.js` if the Electron
+  binary is missing). `xdotool` drags need small `mousemove_relative` steps with short sleeps. Unset `NODE_OPTIONS`
+  for Electron (it rejects `--use-openssl-ca`). Wayland can be tried with `weston --backend=headless
+  --socket=wl-test` + `WAYLAND_DISPLAY=wl-test XDG_SESSION_TYPE=wayland` (no GPU there: software compositing).
+  Real 120 Hz and GPU behaviour can't be checked in the cloud container — ask the owner (Show frame rate).
 
 ## Architecture
 
@@ -298,7 +243,7 @@ Adding a style: `STYLES` + `stylePreview` case + CSS block + the smoke test's st
 - Inline SVGs share one ID space: gradient IDs are per-instance (`fb1wood`, …). A hidden panel
   defining the first copy of an ID breaks the visible one.
 - Use `style="stop-color:var(--x)"`, not `stop-color="var(--x)"` attributes.
-- **WebKitGTK `getOutputTimestamp()`** returns a `performanceTime` ahead of `performance.now()` and running at
+- **WebKitGTK `getOutputTimestamp()`** (seen in the old Tauri desktop build; Safari/Epiphany share the engine) returns a `performanceTime` ahead of `performance.now()` and running at
   twice real speed, which pushed the metronome's "audible now" ever further back — no beat lights at all in the
   desktop app. `audibleNow()` only trusts a timestamp from the past within 0.5 s of `currentTime`, else falls back.
   WebKitGTK also reports a missing microphone as `OverconstrainedError` (tuner says "No microphone was found").
@@ -312,9 +257,10 @@ node tests/theory.test.js      # spelling, matching, voicings
 node tests/pitch.test.js       # tuner pitch-detector accuracy
 node tests/smoke.browser.js [screenshot-dir]   # headless Chromium, desktop + phone, every tab
 node tests/pwa.browser.js      # installable app: installability, precache list, offline, updates
+xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.electron.js   # desktop app (needs desktop/ npm ci)
 ```
 
-- Run all four before pushing; also `node --check js/*.js sw.js`.
+- Run all four before pushing; also `node --check js/*.js sw.js`. Run the desktop test too when `desktop/` changed.
 - The PWA test needs a non-incognito profile (`launchPersistentContext`) — Chrome reports
   `in-incognito` and never allows installs in Playwright's default context.
 - The smoke test drives the app from `file://`, fakes the microphone with a generated A2 tone
