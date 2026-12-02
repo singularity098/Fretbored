@@ -31,6 +31,13 @@
     const sub = h('div', { class: 'hero-sub' });
     const chips = h('div', { class: 'note-chips' });
     const match = h('div', { class: 'match' });
+    // "Pentatonic" focus, offered only on the seven diatonic modes: dims the two notes that aren't in
+    // the matching pentatonic and rings the five that are.
+    const focusSeg = h('div', { class: 'seg pent-seg', role: 'group', 'aria-label': 'Pentatonic focus' });
+    for (const [v, label] of [[false, 'All notes'], [true, '◎ Pentatonic']]) {
+      focusSeg.append(h('button', { dataset: { v: String(v) }, onclick: () => setFocus(v) }, label));
+    }
+    const focusNote = h('div', { class: 'hint pent-note' });
     const resetBtn = h('button', { class: 'btn ghost', title: 'Undo manual edits', onclick: () => reset() }, 'Reset');
 
     const fbHost = h('div');
@@ -51,8 +58,8 @@
       ),
       h('div', { class: 'card hero' },
         h('div', { class: 'hero-head' },
-          h('div', null, title, sub),
-          h('div', { class: 'hero-actions' }, resetBtn)
+          h('div', null, title, sub, focusNote),
+          h('div', { class: 'hero-actions' }, focusSeg, resetBtn)
         ),
         chips,
         match
@@ -126,6 +133,13 @@
       commit(true);
     }
 
+    function setFocus(on) {
+      st.pentFocus = on;
+      FS.save();
+      stopPlaying();
+      render();
+    }
+
     function reset() {
       const id = st.scaleId || st.lastScale || 'major';
       selectScale(id);
@@ -143,6 +157,22 @@
       const ivs = relIntervals();
       const labels = t.defaultLabels(ivs);
       return { ...t.spell(st.root, ivs, labels), intervals: ivs, labels };
+    }
+
+    /*
+     * The pentatonic to focus on, as intervals from the root, or null when the scale isn't a diatonic
+     * mode. Modes with a major 3rd get the major pentatonic, those with a minor 3rd the minor one;
+     * Locrian (no perfect 5th, so neither fits) gets its parent major key's pentatonic: ♭2 ♭3 4 ♭6 ♭7.
+     */
+    const DIATONIC = { major: 'maj', lydian: 'maj', mixolydian: 'maj', minor: 'min', dorian: 'min', phrygian: 'min', locrian: 'parent' };
+    const PENT = { maj: [0, 2, 4, 7, 9], min: [0, 3, 5, 7, 10], parent: [1, 3, 5, 8, 10] };
+    function pentatonic() {
+      const kind = DIATONIC[st.scaleId];
+      return kind ? PENT[kind] : null;
+    }
+    // The pentatonic's intervals while the focus is on (and available), else null.
+    function focusIvs() {
+      return st.pentFocus ? pentatonic() : null;
     }
 
     function render(m) {
@@ -167,10 +197,21 @@
       sub.textContent = `${sp.intervals.length} notes · ${sp.labels.map(t.pretty).join(' ')}`;
       resetBtn.hidden = !!scale;
 
+      const pent = pentatonic();
+      const focus = focusIvs();
+      focusSeg.hidden = !pent;
+      focusSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === String(!!st.pentFocus)));
+      focusNote.hidden = !focus;
+      if (focus) {
+        const kind = DIATONIC[st.scaleId];
+        const pentRoot = kind === 'parent' ? sp.names[sp.intervals.indexOf(1)] : sp.root;
+        focusNote.textContent = `Focus: ${t.pretty(pentRoot)} ${kind === 'min' ? 'minor' : 'major'} pentatonic`;
+      }
+
       chips.innerHTML = '';
       sp.names.forEach((nm, i) => {
         chips.append(
-          h('div', { class: 'chip' + (i === 0 ? ' root' : '') }, h('span', { class: 'chip-note' }, t.pretty(nm)), h('span', { class: 'chip-iv' }, t.pretty(sp.labels[i])))
+          h('div', { class: 'chip' + (i === 0 ? ' root' : '') + (focus && !focus.includes(sp.intervals[i]) ? ' missing' : '') }, h('span', { class: 'chip-note' }, t.pretty(nm)), h('span', { class: 'chip-iv' }, t.pretty(sp.labels[i])))
         );
       });
 
@@ -206,8 +247,8 @@
 
       nowBar.set({
         accent: t.pretty(sp.root),
-        rest: scale ? scale.name : 'Custom scale',
-        notes: sp.names.map(t.pretty).join('  ·  '),
+        rest: (scale ? scale.name : 'Custom scale') + (focus ? ' · pentatonic' : ''),
+        notes: sp.names.filter((_, i) => !focus || focus.includes(sp.intervals[i])).map(t.pretty).join('  ·  '),
         action: '▶ Play',
       });
       renderBoard(sp);
@@ -225,15 +266,17 @@
       const tuning = FS.currentTuning().notes;
       const frets = FS.settings.fretboard.frets;
       const useIv = FS.settings.fretboard.labels === 'intervals';
+      const focus = focusIvs();
       const notes = [];
       tuning.forEach((open, s) => {
         for (let f = 0; f <= frets; f++) {
           const pc = t.mod12(open + f);
           if (!(st.pcs & t.bit(pc))) continue;
-          notes.push({ s, f, kind: pc === st.root ? 'root' : 'note', label: useIv ? ivOf[pc] : nameOf[pc], iv: t.mod12(pc - st.root) });
+          const iv = t.mod12(pc - st.root);
+          notes.push({ s, f, kind: pc === st.root ? 'root' : 'note', label: useIv ? ivOf[pc] : nameOf[pc], iv, dim: !!focus && !focus.includes(iv) });
         }
       });
-      board.setModel({ notes, muted: [] });
+      board.setModel({ notes, muted: [], spotlight: !!focus });
     }
 
     /* ---- Playback ---- */
@@ -246,7 +289,9 @@
       let base = tuning[0];
       while (t.mod12(base) !== st.root) base++;
       const bump = tuning.length <= 5 ? 12 : 0; // bass notes are muddy on a laptop speaker
-      const seq = relIntervals().map((iv) => base + iv).concat(base + 12);
+      // With the pentatonic focus on, only its five notes (Locrian's starts on the ♭2, its parent key's root).
+      const ivs = focusIvs() || relIntervals();
+      const seq = ivs.map((iv) => base + iv).concat(base + ivs[0] + 12);
       const step = 0.3;
       FS.audio.prepare(seq.map((m) => m + bump));
       const t0 = ctx.currentTime + 0.05;

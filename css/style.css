@@ -615,6 +615,7 @@ input:disabled { opacity: 0.45; cursor: not-allowed; }
 .hero-title { margin: 0; font-size: 26px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 750; }
 .accent-text { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero-sub { color: var(--text-2); margin-top: 4px; font-size: 14px; }
+.pent-note { margin-top: 4px; }
 .hero-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .note-chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -708,6 +709,11 @@ input:disabled { opacity: 0.45; cursor: not-allowed; }
 .fretboard .note.faint text { fill: #fff; opacity: 0.6; }
 .fretboard.wood-maple .note.faint .dot { opacity: 0.4; }
 .fretboard.wood-maple .note.faint text { fill: #1a1410; }
+/* Scales "Pentatonic" focus (spotlight): notes outside the pentatonic fade, the pentatonic gets rings and a glow. */
+.fretboard .note.dim { opacity: 0.28; }
+.fretboard .note.dim .halo { display: none !important; }
+.fretboard.spot .note:not(.dim):not(.faint) .halo { display: inline; opacity: 0.9; stroke-width: 2; }
+.fretboard.spot .note:not(.dim):not(.faint) .dot { filter: drop-shadow(0 0 5px var(--dot)); }
 .fretboard .note.enter { animation: dotIn 0.22s ease-out; transform-box: fill-box; }
 .fretboard .note.enter .dot { animation: dotScale 0.22s ease-out; transform-origin: center; transform-box: fill-box; }
 @keyframes dotIn { from { opacity: 0; } to { opacity: 1; } }

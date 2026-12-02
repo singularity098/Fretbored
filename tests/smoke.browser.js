@@ -249,6 +249,60 @@ function settingsHelpers(page) {
     check(`${P} scales: A as root of C major notes`, await page.textContent('#panel-scales .hero-title'), 'A Natural Minor (Aeolian)');
     await shot('scales');
 
+    // Pentatonic focus (diatonic modes only): A natural minor → A minor pentatonic; B and F dimmed,
+    // the rest ringed; the chips and the now-bar follow; Play plays the five notes + the octave.
+    const pent = () => page.evaluate(() => {
+      const p = document.querySelector('#panel-scales');
+      const notes = [...p.querySelectorAll('.fretboard .note')];
+      const name = (g) => g.querySelector('text').textContent;
+      return {
+        seg: !p.querySelector('.pent-seg').hidden,
+        spot: p.querySelector('svg.fretboard').classList.contains('spot'),
+        dim: [...new Set(notes.filter((g) => g.classList.contains('dim')).map(name))].sort().join(''),
+        rings: notes.filter((g) => !g.classList.contains('dim')).every((g) => getComputedStyle(g.querySelector('.halo')).display !== 'none'),
+        dimOpacity: notes.filter((g) => g.classList.contains('dim')).every((g) => getComputedStyle(g).opacity < 0.5),
+        chips: [...p.querySelectorAll('.chip.missing .chip-note')].map((c) => c.textContent).join(''),
+        note: p.querySelector('.pent-note').hidden ? '' : p.querySelector('.pent-note').textContent,
+        bar: document.querySelector('.now-bar.show .nb-notes').textContent.replace(/\s+/g, ' ').trim(),
+      };
+    });
+    let pf = await pent();
+    check(`${P} pentatonic focus: offered on a mode, off by default`, `${pf.seg} ${pf.spot} ${pf.dim}`, 'true false ');
+    await page.click('#panel-scales .pent-seg button:has-text("Pentatonic")');
+    await page.waitForTimeout(150);
+    pf = await pent();
+    check(`${P} pentatonic focus: B and F dimmed`, `${pf.spot} ${pf.dim} ${pf.dimOpacity} ${pf.chips}`, 'true BF true BF');
+    check(`${P} pentatonic focus: pentatonic notes ringed`, String(pf.rings), 'true');
+    check(`${P} pentatonic focus: label`, pf.note, 'Focus: A minor pentatonic');
+    check(`${P} pentatonic focus: now-bar notes`, pf.bar, 'A · C · D · E · G');
+    await page.evaluate(() => {
+      window.__pn = [];
+      const orig = FS.audio.playNote;
+      window.__pnOrig = orig;
+      FS.audio.playNote = (m, ...a) => (window.__pn.push(m % 12), orig(m, ...a));
+    });
+    await page.click('.now-bar.show .nb-action');
+    await page.waitForTimeout(100);
+    check(`${P} pentatonic focus: plays the pentatonic`, await page.evaluate(() => window.__pn.join(' ')), '9 0 2 4 7 9');
+    await page.evaluate(() => { FS.audio.playNote = window.__pnOrig; });
+    await page.selectOption('#panel-scales .scale-select', 'mixolydian');
+    await page.waitForTimeout(150);
+    pf = await pent();
+    check(`${P} pentatonic focus: major mode → major pentatonic`, `${pf.dim} ${pf.note}`, 'DG Focus: A major pentatonic');
+    await page.selectOption('#panel-scales .scale-select', 'locrian');
+    await page.waitForTimeout(150);
+    pf = await pent();
+    check(`${P} pentatonic focus: Locrian → parent major key's pentatonic`, `${pf.dim} ${pf.note}`, 'AE♭ Focus: B♭ major pentatonic');
+    await page.selectOption('#panel-scales .scale-select', 'harmonicminor');
+    await page.waitForTimeout(150);
+    pf = await pent();
+    check(`${P} pentatonic focus: not offered off the diatonic modes`, `${pf.seg} ${pf.spot} ${pf.dim}`, 'false false ');
+    await page.selectOption('#panel-scales .scale-select', 'minor');
+    await page.waitForTimeout(150);
+    await page.click('#panel-scales .pent-seg button:has-text("All notes")');
+    await page.waitForTimeout(150);
+    check(`${P} pentatonic focus: off again`, (await pent()).dim, '');
+
     // Chords: C major open shape (x32010), then move the D string to fret 3 (F) → C E F G = Cadd11.
     await page.click('#tab-chords');
     await page.waitForTimeout(250);

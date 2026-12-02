@@ -44,6 +44,9 @@
   - Scales that share the same notes as other scales/modes are listed (e.g. C Major = D Dorian = A Natural Minor …)
 - The user may press play (in the pinned bar), which will play a brief ascension up the scale until the next octave; there is no Stop, and pressing Play again restarts it from the root
   - Notes light up on the fretboard as they play
+- Pentatonic focus (owner, 2026-12-02; look picked from five mock-ups — "spotlight"): on the seven diatonic modes only, an "All notes / ◎ Pentatonic" switch in the scale card highlights the pentatonic inside the scale. The two notes outside it are dimmed (on the fretboard and in the note chips); the five pentatonic notes get a ring and a soft glow. A "Focus: … pentatonic" line names it, the pinned bar lists its notes and Play plays it (five notes + octave). Saved; stays on while switching between modes
+  - Major, Lydian, Mixolydian → major pentatonic on the root; Natural Minor, Dorian, Phrygian → minor pentatonic on the root; Locrian (no perfect 5th, so neither fits) → its parent major key's pentatonic (owner's choice), e.g. B Locrian → C major pentatonic, so the root itself is dimmed
+  - Not offered for other scales (harmonic/melodic minor, pentatonics, exotic scales, custom)
 ##### Guitar chords tab
 - Similar to guitar scales tab, the user may select any root note
 - The user may then select the type of chord, major minor, 7, 5, dim, dim7, aug, sus2, sus4, maj7, m7, 7sus4

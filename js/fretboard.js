@@ -142,7 +142,7 @@
         y0 = crop.start === 0 ? 0 : fretX[crop.start - 1] - muteRoom;
         shownH = (crop.end >= frets ? height : fretX[crop.end] + 8) - y0;
       }
-      parts.push(`<svg xmlns="${NS}" class="fretboard wood-${FS.WOODS.some((w) => w[0] === fb.wood) ? fb.wood : 'ebony'}" width="${width}" height="${shownH}" viewBox="0 ${y0} ${width} ${shownH}" role="img" aria-label="Fretboard">`);
+      parts.push(`<svg xmlns="${NS}" class="fretboard wood-${FS.WOODS.some((w) => w[0] === fb.wood) ? fb.wood : 'ebony'}${this.model.spotlight ? ' spot' : ''}" width="${width}" height="${shownH}" viewBox="0 ${y0} ${width} ${shownH}" role="img" aria-label="Fretboard">`);
       parts.push(`<defs>
         <linearGradient id="${this.uid}wood" ${g2}>
           <stop offset="0" style="stop-color:var(--board-1)"/><stop offset="0.5" style="stop-color:var(--board-2)"/><stop offset="1" style="stop-color:var(--board-1)"/>
@@ -236,7 +236,7 @@
         if (note.color) (fill = note.color), (ink = '#0d1017');
         const label = FS.theory.pretty(note.label || '');
         const fs = (label.length >= 4 ? 9 : label.length === 3 ? 10.5 : 12.5) * (r / 14) * (target ? 0.86 : 1);
-        const cls = `note ${note.kind}${enter}`;
+        const cls = `note ${note.kind}${note.dim ? ' dim' : ''}${enter}`;
         const midi = L.tuning[note.s] + note.f;
         parts.push(`<g class="${cls}" data-midi="${midi}" transform="translate(${c.x} ${c.y})" style="--dot:${fill};--dot-text:${ink}">`);
         // The outer ring marks the root; the Target style shows it on every note, tight around a

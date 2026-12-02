@@ -24,7 +24,7 @@
       wholeNeck: false, // vertical Chords/Arpeggios boards: whole neck instead of just the shape
       customTunings: [],
     },
-    scales: { root: 0, scaleId: 'major', pcs: null, category: 'common', lastScale: null },
+    scales: { root: 0, scaleId: 'major', pcs: null, category: 'common', lastScale: null, pentFocus: false },
     chords: { root: 0, chordId: 'maj', position: 0, advanced: false, showAll: false, custom: null },
     arpeggios: { root: 0, chordId: 'maj', style: 'positions', position: 0, custom: null, advanced: false, showAll: false, order: 'updown', speed: 'medium' },
     circle: { tonic: 0, mode: 0 },
