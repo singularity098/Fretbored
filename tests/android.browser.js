@@ -258,6 +258,47 @@ function fakeBridge() {
   check('Android section says no folder again', await page.textContent('#android-settings'), /Sync folder: none/);
 
   await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR || require('os').tmpdir(), 'android-settings.png') });
+
+  // 10. Practice calendars (apps only): Trainer shaded by notes answered, Metronome by time played.
+  await page.evaluate(() => fbAndroidBack());
+  await page.evaluate(() => {
+    const today = FS.dayKey(new Date());
+    const old = FS.dayKey(new Date(Date.now() - 400 * 864e5)); // older than a year: dropped
+    FS.settings.trainer.stats = { notes: {}, pos: {}, days: { [today]: [60, 54] } };
+    FS.settings.metronome.usage = { [today]: 1200, [old]: 60 };
+    FS.saveNow();
+  });
+  await page.reload();
+  await loaded();
+  const cal = (tab) => page.evaluate((tab) => {
+    const p = document.querySelector(`#panel-${tab}`);
+    const cell = p.querySelector('.hm-cell.today');
+    return { n: p.querySelectorAll('.heatmap').length, today: cell ? cell.getAttribute('class') : 'none', caption: p.querySelector('.hm-caption').textContent, cells: p.querySelectorAll('.hm-cell').length };
+  }, tab);
+  await page.evaluate(() => FS.showTab('trainer'));
+  await page.waitForTimeout(300);
+  let c = await cal('trainer');
+  check('trainer: practice calendar shown', c.n, 1);
+  check('trainer calendar: today shaded (goal reached)', c.today, 'hm-cell l3 today');
+  check('trainer calendar: summary', c.caption, '1 practice day · 60 notes');
+  check('trainer calendar: weeks fit the phone width', String(c.cells > 7 * 12 && c.cells <= 7 * 26), 'true');
+  await page.click('#panel-trainer .hm-cell.today');
+  check('trainer calendar: tapping a day shows it', (await cal('trainer')).caption, /: 60 notes, 90% correct — goal reached$/);
+  await page.evaluate(() => FS.showTab('metronome'));
+  await page.waitForTimeout(300);
+  c = await cal('metronome');
+  check('metronome: practice calendar shown', c.n, 1);
+  check('metronome calendar: today shaded', c.today, 'hm-cell l3 today');
+  check('metronome calendar: summary', c.caption, '1 day · 20 min in total');
+  await page.click('#panel-metronome .start-btn');
+  await page.waitForTimeout(2300);
+  await page.click('#panel-metronome .start-btn');
+  await page.waitForTimeout(200);
+  const usage = await page.evaluate(() => FS.settings.metronome.usage);
+  const todayKey = await page.evaluate(() => FS.dayKey(new Date()));
+  check('metronome: play time added to today', usage[todayKey], 1202);
+  check('metronome: history older than a year dropped', Object.keys(usage).length, 1);
+
   await browser.close();
   if (failures.length) {
     console.log(`\n${failures.length} failure(s):\n  ${failures.join('\n  ')}`);

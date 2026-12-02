@@ -35,6 +35,8 @@
     const box = h('div', { class: 'chord-box' });
 
     const fbHost = h('div');
+    // Clear: an empty board to tap a chord onto and have it named.
+    const clearBtn = h('button', { class: 'btn ghost small clear-btn', title: 'Remove every note from the fretboard', onclick: () => clear() }, 'Clear');
 
     panel.append(
       h('div', { class: 'card controls' },
@@ -53,7 +55,7 @@
       ),
       h('div', { class: 'card board-card' },
         fbHost,
-        h('p', { class: 'hint' }, 'Tap a fret to move that string’s note there · tap a played note again to mute the string')
+        h('div', { class: 'tap-row' }, clearBtn, h('span', { class: 'hint' }, 'Tap a fret to move that string’s note there · tap a played note again to mute the string · Clear empties the board to draw a chord from scratch'))
       )
     );
 
@@ -101,11 +103,27 @@
       render();
     }
 
+    function clear() {
+      st.custom = new Array(FS.currentTuning().notes.length).fill(-1);
+      unknown = true;
+      FS.save();
+      render();
+    }
+    const isEmpty = (fr) => !!fr && fr.every((x) => x < 0);
+
     function edit(s, f) {
       const tuning = FS.currentTuning().notes;
       const fr = (currentFrets() || new Array(tuning.length).fill(-1)).slice();
       fr[s] = fr[s] === f ? -1 : f;
       st.custom = fr;
+      nameShape(fr, true);
+      FS.save();
+      render();
+    }
+
+    // Name a custom shape (lowest note as the bass); unknown when nothing in the library fits.
+    function nameShape(fr, announce) {
+      const tuning = FS.currentTuning().notes;
       let mask = 0;
       let bass = null;
       fr.forEach((x, i) => {
@@ -121,10 +139,8 @@
         st.chordId = found.chord.id;
         unknown = false;
         if (!found.chord.basic) st.advanced = true;
-        if (changed) FS.toast(`Matched ${chordName()}`);
+        if (changed && announce) FS.toast(`Matched ${chordName()}`);
       } else unknown = true;
-      FS.save();
-      render();
     }
 
     /* ---- Naming / spelling ---- */
@@ -198,9 +214,11 @@
       title.innerHTML = '';
       chips.innerHTML = '';
       alts.innerHTML = '';
+      const empty = isEmpty(fr);
+      clearBtn.disabled = empty;
       if (unknown) {
-        title.append(h('span', { class: 'accent-text' }, '?'), ' Unknown chord');
-        sub.textContent = 'These notes don’t match a chord in the library';
+        title.append(h('span', { class: 'accent-text' }, '?'), empty ? ' Empty board' : ' Unknown chord');
+        sub.textContent = empty ? 'Tap the fretboard to add notes — the chord is named as you go' : 'These notes don’t match a chord in the library';
         playedPcs.forEach((pc) => chips.append(h('div', { class: 'chip' }, h('span', { class: 'chip-note' }, t.pretty(t.pcLabel(pc))))));
       } else {
         title.append(h('span', { class: 'accent-text' }, chordName()));
@@ -233,9 +251,9 @@
       const pos = st.custom ? 'Custom shape' : v.length ? `Position ${st.position + 1}` : '';
       nowBar.set({
         accent: unknown ? '?' : chordName(),
-        rest: unknown ? 'Unknown chord' : spelled().chord.id === 'maj' ? 'major' : '',
+        rest: unknown ? (empty ? 'Empty board' : 'Unknown chord') : spelled().chord.id === 'maj' ? 'major' : '',
         notes: (unknown ? playedPcs.map((pc) => t.pretty(t.pcLabel(pc).split('/')[0])) : sp.names.map(t.pretty)).join('  ·  ') + (pos ? `   —   ${pos}` : ''),
-        action: fr ? '▶ Strum' : '',
+        action: fr && !empty ? '▶ Strum' : '',
       });
 
       renderBox(fr);
@@ -264,7 +282,7 @@
           }
         });
       }
-      if (st.showAll || !fr) {
+      if ((st.showAll || !fr) && !isEmpty(fr)) {
         const mask = t.rotate(sp.chord.mask, st.root);
         tuning.forEach((open, s) => {
           for (let f = 0; f <= nFrets; f++) {
@@ -277,7 +295,7 @@
       }
       // Vertical boards crop to the shape's frets (see Fretboard.cropRange).
       const used = fr ? fr.filter((x) => x > 0) : [];
-      const focus = fr ? { lo: used.length ? Math.min(...used) : 0, hi: used.length ? Math.max(...used) : 0 } : null;
+      const focus = fr && !isEmpty(fr) ? { lo: used.length ? Math.min(...used) : 0, hi: used.length ? Math.max(...used) : 0 } : null;
       board.setModel({ notes, muted, focus });
       if (scrollPending && fr && fbHost.clientWidth) {
         scrollPending = false;
@@ -288,7 +306,7 @@
 
     // Compact vertical chord diagram.
     function renderBox(fr) {
-      if (!fr) {
+      if (!fr || isEmpty(fr)) {
         box.innerHTML = '';
         return;
       }
@@ -391,6 +409,10 @@
       }
       render();
     });
+    if (st.custom) {
+      const fr = currentFrets();
+      if (st.custom) nameShape(fr, false); // a saved custom shape: is it a known chord?
+    }
     render();
   };
 })();

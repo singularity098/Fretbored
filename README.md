@@ -4,13 +4,13 @@ Guitar and bass practice in the browser: scales, chords, arpeggios, circle of fi
 
 ![Fretbored's Scales tab: C major across the whole fretboard](docs/screenshots/desktop-scales.png)
 
-- **Scales**: any key, ~55 scales across Common / Rare / Exotic. Click frets to add or remove notes and Fretbored works out which scale you've made; right-click or long-press (or the *Tap to: Set root* switch) to change the root. Scales that share the same notes are listed (C Major = D Dorian = A Natural Minor …). On the diatonic modes, *◎ Pentatonic* highlights the matching pentatonic inside the scale and dims the other two notes.
-- **Chords**: 12 core chord types plus ~25 advanced ones, generated as playable voicings for your tuning in several positions up the neck, shown as a chord diagram and as tablature (e.g. x32010). Edit the shape and the chord is re-identified (including slash chords and alternative names); *All chord tones* shows every chord tone on the neck.
-- **Arpeggios**: arpeggio shapes for every chord type — the five CAGED positions or sweep-picking shapes (6/5/4/3-string) — shown on the fretboard and as tablature, with up/down playback from slow up to “max shred” (20 notes a second). Tap notes on the fretboard to build your own shape: the arpeggio is identified from its notes, and the tab and playback follow it.
+- **Scales**: any key, ~55 scales across Common / Rare / Exotic. Click frets to add or remove notes and Fretbored works out which scale you've made; right-click or long-press (or the *Tap to: Set root* switch) to change the root. *Clear* empties the board so you can tap in any set of notes (the first one becomes the root) and have it named. Scales that share the same notes are listed (C Major = D Dorian = A Natural Minor …). On the diatonic modes, *◎ Pentatonic* highlights the matching pentatonic inside the scale and dims the other two notes.
+- **Chords**: 12 core chord types plus ~25 advanced ones, generated as playable voicings for your tuning in several positions up the neck, shown as a chord diagram and as tablature (e.g. x32010). Edit the shape — or *Clear* the board and draw one from scratch — and the chord is re-identified (including slash chords and alternative names); *All chord tones* shows every chord tone on the neck.
+- **Arpeggios**: arpeggio shapes for every chord type — the five CAGED positions or sweep-picking shapes (6/5/4/3-string) — shown on the fretboard and as tablature, with up/down playback from slow up to “max shred” (20 notes a second). Tap notes on the fretboard (or *Clear* it first) to build your own shape: the arpeggio is identified from its notes, and the tab and playback follow it.
 - **Circle of Fifths**: pick a key and mode (or tap a segment of the wheel) to see the diatonic chords with Roman numerals (tap to hear them), key signature, relative keys and the mode's character; *Show on fretboard* opens the scale on the Scales tab.
-- **Trainer**: fretboard note games — name the highlighted note, or find every place a note occurs — with fret/string practice areas, naturals-only, answer timing with speed-bonus points, weak-spot focus (misses and slow notes), sound, a 60-second challenge, a daily streak (50 notes a day), and saved progress (7-day history, accuracy and speed by note and string).
+- **Trainer**: fretboard note games — name the highlighted note, or find every place a note occurs — with fret/string practice areas, naturals-only, answer timing with speed-bonus points, weak-spot focus (misses and slow notes), sound, a 60-second challenge, a daily streak (50 notes a day), and saved progress (7-day history, accuracy and speed by note and string; in the desktop and Android apps also a year-long practice calendar).
 - **Tuner**: traditional needle and strobe modes, instrument (per-string, using your tuning) or chromatic, adjustable A4 reference, reference tones and a microphone picker (system default unless you choose one).
-- **Metronome**: 20–300 BPM, tap tempo, keyboard control (Space, ↑/↓, T), accents, odd-meter grouping, subdivisions, step and gradual tempo trainer, gap trainer, Classic/Digital/Beep click sounds, and a visual-sync adjustment for devices with audio delay. Sample-accurate Web Audio scheduling.
+- **Metronome**: 20–300 BPM, tap tempo, keyboard control (Space, ↑/↓, T), accents, odd-meter grouping, subdivisions, step and gradual tempo trainer, gap trainer, Classic/Digital/Beep click sounds, and a visual-sync adjustment for devices with audio delay. Sample-accurate Web Audio scheduling. In the desktop and Android apps it also keeps a practice calendar of the minutes played each day.
 - A slim bar on Scales, Chords, Arpeggios and Circle of Fifths always shows what you're looking at (name and notes) with its play button — at the bottom of the screen on phones; on desktop it sits under the fretboard, which stays pinned below the top bar while you scroll.
 - Guitar settings (in Settings, ⚙ at the top — the same for every tab): 4–8 strings (guitar and bass), preset and custom tunings, 21/22/24 frets, note or interval labels (note dot colours follow the app theme), clean or overdriven guitar tone with palm mute, reverb and delay, ebony/rosewood/maple, left-handed mode, and a sideways or vertical layout on phones (the vertical board on Chords and Arpeggios shows just the current shape, with a button for the whole neck).
 - App colour themes: Dark (default), Light, AMOLED Black, Dracula, Solarized, Tokyo Night and Catppuccin Latte / Frappé / Macchiato / Mocha — pick one from the palette button at the top.
@@ -78,6 +78,11 @@ was maximised and the zoom level (**Ctrl +/−/0** or **Ctrl + mouse wheel**), i
 `~/.local/state/fretbored/window.json` (on Wayland only the size, since Wayland doesn't let apps
 place their windows). **Ctrl+Shift+I** opens the developer tools.
 
+Like the Android app, the desktop app shows a GitHub-style **practice calendar** on the Trainer
+(notes answered per day) and Metronome (minutes played per day) tabs: a square per day for the last
+year, darker for more practice; hover or tap a day to read it. The website doesn't have it, because a
+browser may clear its storage — the apps keep it in their settings file.
+
 **Settings → Desktop app** has:
 
 - **Native Wayland** (on; only shown on a Wayland desktop): runs the app on Wayland directly. Turn it
@@ -126,6 +131,8 @@ What the app adds over the website:
   keeps in `~/.config/fretbored`. Sync the folder with Syncthing or similar to share settings with
   your computers. Changes from other devices are loaded when the app comes back to the front, and the
   newest save wins. If the folder already has settings when you choose it, the app asks which copy to keep.
+- **Practice calendars** on the Trainer and Metronome tabs (notes answered / minutes played per day,
+  for the last year), as in the desktop app.
 - The tuner's microphone works offline. **Export** saves backups through Android's "save as" dialog.
 
 Build it yourself (needs JDK 17+ and the Android SDK with platform 35):
@@ -175,6 +182,7 @@ Live site: **https://singularity098.github.io/fretbored/**
 | `js/nowbar.js` | The pinned "now viewing" bar with the play button, and the pinned fretboard on desktop |
 | `js/fbcontrols.js` | Guitar settings fields (tuning, frets, tone, wood…) and custom tuning editor |
 | `js/settings.js` | The Settings dialog (guitar, tab options, backup) |
+| `js/heatmap.js` | Practice calendar (Trainer and Metronome, desktop and Android apps only) |
 | `js/pitch.js` | Pitch detection (McLeod pitch method) |
 | `js/scales.js`, `js/chords.js`, `js/arpeggios.js`, `js/circle.js`, `js/trainer.js`, `js/metronome.js`, `js/tuner.js` | The tabs |
 | `js/app.js` | Tabs, themes and styles, phone swipe, install/service-worker setup, startup |

@@ -23,6 +23,7 @@ const FILES = [
   'js/chords.js',
   'js/arpeggios.js',
   'js/circle.js',
+  'js/heatmap.js',
   'js/trainer.js',
   'js/metronome.js',
   'js/pitch.js',

@@ -40,6 +40,7 @@
   - Click / tap a fret to add or remove that note everywhere on the neck
   - Right-click (desktop) or long-press (touch) a note to make it the root
   - A "Tap to: Add / remove · Set root" switch under the fretboard lets a plain tap set the root, as a gesture-free alternative
+  - **Clear** (owner, 2026-12-02; also on Chords and Arpeggios) removes every note from the fretboard, to draw a scale for identification: the title reads "? Empty board", the first note tapped becomes the root, and the notes are named as they're added. Reset (or picking a scale) brings a library scale back. Play is hidden while the board is empty
   - If the notes don't form a known scale, the scale is shown as "Custom" with the closest matches (e.g. "Dorian +B −B♭") and any scale the same notes form from another root; tapping a suggestion selects it
   - Scales that share the same notes as other scales/modes are listed (e.g. C Major = D Dorian = A Natural Minor …)
 - The user may press play (in the pinned bar), which will play a brief ascension up the scale until the next octave; there is no Stop, and pressing Play again restarts it from the root
@@ -58,6 +59,7 @@
   - "All chord tones" toggle shows every chord tone on the neck behind the selected shape
 - User may also manually add or remove notes by clicking on them, and the application will automatically figure out if there is some chord match and change the selection
   - Tapping a fret moves that string's note there; tapping a played note again mutes the string
+  - **Clear** (under the fretboard) mutes every string — "? Empty board" — to draw a chord from scratch and have it identified; no diagram or Strum until there are notes. Picking a root, type or position goes back to the generated voicings
   - Inversions are named as slash chords (e.g. C/E), and alternative names are shown (e.g. C6 = Am7/C)
 ##### Arpeggios tab
 - Similar to the chords tab: pick any root and an arpeggio type (the same basic and Advanced types as chords)
@@ -67,6 +69,7 @@
 - The shape is shown as dots on the shared fretboard (roots highlighted; "All arpeggio tones" shows the rest of the neck faintly) and as tablature in playing order, so it's easy to see how to play it
 - Direction: Up, Down (highest note first) or Up & down, and the six speeds, are set in Settings (not on the tab); Play button (in the pinned bar) with six speeds — Slow, Medium, Fast, Faster, Shred (≈13 notes/s, 16ths at 200 BPM) and Max shred (20 notes/s, 16ths at 300 BPM); two rows of three on phones — the current note lights up in the tab and on the fretboard; the last note rings as long as the others (it used to ring out for over a second, which sounded unnatural at fast speeds)
 - Edit the shape like on the Scales and Chords tabs: tap a fretboard note to add it (it plays) or tap a note in the shape to remove it. The shape becomes "Custom" and the arpeggio is identified from its notes (lowest note preferred as the root); other names for the same notes are offered under "Also" (tap one to switch), and long-press / right-click a note to make it the root. Chord tones missing from the shape are greyed; notes that match nothing show "? Unknown arpeggio". Tab and playback follow the custom notes (low to high). Choosing a root, type, style or position goes back to the generated shapes; a custom shape is remembered, and dropped if the tuning changes
+- **Clear** (under the fretboard) empties the shape ("? Empty shape") to tap an arpeggio in from scratch and have it named
 - Play (in the pinned bar) starts the arpeggio from its first note; there is no Stop. Pressing Play again while it plays cuts the notes still queued and starts over. Changing the root, type, shape or direction while it plays doesn't stop it; leaving the tab or changing the tuning does
 - The pinned "now viewing" bar shows the arpeggio while scrolling
 
@@ -92,7 +95,8 @@
 - Answer speed: each question is timed from when it appears. A right answer scores 50 points plus a speed bonus of up to 50 (full at 1.5 s or quicker, none from 6 s); wrong answers score 0. The time and points show after each right answer ("✓ Correct — C · 1.4 s · +89"). In Find the note the time is per note found. Times are kept for right answers only, capped at 10 s, and not taken when the page was hidden or the tab left mid-question
 - 60-second challenge: count correct answers in a minute (with the average answer time); the best score per game is saved
 - Progress saved on the device: questions and accuracy for each of the last 7 days (bar chart), accuracy and average answer time by note and by string with weak ones (under 70% right) flagged "⚠ weak" and slow ones (40% slower than your average, and over 1.5 s) "🐢 slow"; the 7-day chart's tooltips include each day's average time; Reset progress button
-- Daily streak: answering at least 50 notes in a day (right or wrong) keeps it going. Shown as "🔥 N" in the score row ("Day streak", next to "In a row" = correct answers in a row) and in a Daily streak section with today's progress bar towards 50 and the best streak; a toast celebrates the 50th note; days that reached 50 are highlighted in the 7-day chart. The streak stays alive until the end of the following day. It is stored separately from the 90-day history (so it can run longer) and was rebuilt from that history for progress saved before streaks existed
+- Daily streak: answering at least 50 notes in a day (right or wrong) keeps it going. Shown as "🔥 N" in the score row ("Day streak", next to "In a row" = correct answers in a row) and in a Daily streak section with today's progress bar towards 50 and the best streak; a toast celebrates the 50th note; days that reached 50 are highlighted in the 7-day chart. The streak stays alive until the end of the following day. It is stored separately from the day history (kept for a year, 90 days before the practice calendar; so it can run longer) and was rebuilt from that history for progress saved before streaks existed
+- Practice calendar (owner, 2026-12-02; **desktop and Android apps only** — the website's browser storage can be cleared, the apps keep a settings file): a GitHub-style heatmap of the last year under "Last 7 days", one square per day shaded by notes answered (under 25, 25+, 50+ = daily goal, 100+); hover or tap a day for its notes and accuracy; the summary counts practice days and notes. Fewer weeks fit on a phone (about five months)
 - Immediate feedback: correct answers flash green and move on; a wrong answer marks the pick red, shows the right note on the fretboard and button, then moves on
 - Keyboard: letter keys A–G answer naturals, Shift+letter answers the sharp
 
@@ -106,6 +110,7 @@
   - Visual sync: for devices whose audio comes out late or early (e.g. Bluetooth speakers), a slider shifts the beat lights and sweep from 100 ms earlier to 300 ms later, in 5 ms steps (− / + buttons for fine steps, Reset). Only the visuals move; the audio timing is untouched. Remembered per device
   - Trainer: Step mode (+N BPM every M bars from start to end tempo) and Gradual mode (smooth ramp over N bars); works for slowing down too
   - Gap trainer: play N bars, then mute M bars to test internal time
+  - Practice calendar (owner, 2026-12-02; **desktop and Android apps only**, like the Trainer's): the metronome counts the time it plays (in seconds, saved every 30 s, on stop and when the app is hidden or closed; screen-off playing on Android counts), and a GitHub-style heatmap card shows the last year — shaded by minutes (under 5, 5+, 15+, 30+) with the day's time on hover/tap and the total underneath. The website doesn't track it
   - Visual pulse and sweeping indicator synced to what you hear
   - Keeps the screen awake while running on supporting mobile browsers
 - The timing must be perfectly accurate

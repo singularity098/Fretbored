@@ -63,6 +63,8 @@
     const tabHost = h('div', { class: 'tab-host', role: 'img' });
 
     const fbHost = h('div');
+    // Clear: an empty board to tap an arpeggio onto and have it named.
+    const clearBtn = h('button', { class: 'btn ghost small clear-btn', title: 'Remove every note from the fretboard', onclick: () => clear() }, 'Clear');
 
     panel.append(
       h('div', { class: 'card controls' },
@@ -81,7 +83,7 @@
       ),
       h('div', { class: 'card board-card' },
         fbHost,
-        h('p', { class: 'hint' }, 'Tap the fretboard to add or remove notes — the arpeggio is named as you go · long-press (or right-click) a note to make it the root · numbers in the tab are frets, top line is the highest string')
+        h('div', { class: 'tap-row' }, clearBtn, h('span', { class: 'hint' }, 'Tap the fretboard to add or remove notes — the arpeggio is named as you go · Clear empties the board · long-press (or right-click) a note to make it the root · numbers in the tab are frets, top line is the highest string'))
       )
     );
 
@@ -173,6 +175,14 @@
       unknown = false;
       if (!t.CHORD_BY_ID[id].basic) st.advanced = true;
       scrollPending = true;
+      FS.save();
+      render();
+    }
+
+    function clear() {
+      stopPlaying();
+      st.custom = [];
+      unknown = true;
       FS.save();
       render();
     }
@@ -338,11 +348,12 @@
 
       bar = {
         accent: unknown ? '?' : t.pretty(sp.root + sp.chord.symbol),
-        rest: unknown ? 'Unknown arpeggio' : suffix(sp.chord),
+        rest: unknown ? (shape && shape.empty ? 'Empty shape' : 'Unknown arpeggio') : suffix(sp.chord),
         notes: (unknown ? usedPcs.map((pc) => t.pretty(t.pcLabel(pc))) : sp.names.map(t.pretty)).join('  ·  ') + (shape ? `   —   ${shapeLabel(shape)}` : ''),
         canPlay: !!shape && !shape.empty,
       };
       renderNowBar();
+      clearBtn.disabled = !!shape && !!shape.empty;
 
       renderTab(shape);
       renderBoard();

@@ -122,6 +122,48 @@
 
     const trainerOn = () => m.trainer.mode !== 'off';
 
+    /*
+     * Practice time (apps only — see heatmap.js): while playing, whole seconds are added to today's
+     * entry in m.usage every 30 s, when it stops and when the page is hidden or closed.
+     */
+    let usageFrom = 0; // Date.now() up to which play time has been counted; 0 = not playing
+    let usageTimer = null;
+    function trackUsage() {
+      if (!usageFrom) return;
+      const now = Date.now();
+      const secs = Math.floor((now - usageFrom) / 1000);
+      usageFrom = eng.running ? usageFrom + secs * 1000 : 0;
+      if (secs <= 0 || secs > 600) return; // nothing yet, or the clock jumped
+      const u = m.usage && typeof m.usage === 'object' ? m.usage : (m.usage = {});
+      const key = FS.dayKey(new Date());
+      u[key] = (+u[key] || 0) + secs;
+      FS.pruneDays(u);
+    }
+    function usageStart() {
+      if (!FS.standalone) return;
+      usageFrom = Date.now();
+      clearInterval(usageTimer);
+      usageTimer = setInterval(() => {
+        trackUsage();
+        FS.save();
+      }, 30000);
+    }
+    function usageStop() {
+      if (!usageFrom) return;
+      clearInterval(usageTimer);
+      trackUsage();
+      usageFrom = 0;
+      FS.save();
+      if (calendar) calendar.render();
+    }
+    const usageFlush = () => {
+      if (!usageFrom) return;
+      trackUsage();
+      FS.saveNow(); // a pending (debounced) save wouldn't run once the page is gone
+    };
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && usageFlush());
+    window.addEventListener('pagehide', usageFlush);
+
     async function start() {
       if (eng.running) return;
       const ctx = FS.audio.ctx();
@@ -147,6 +189,7 @@
       } catch (e) {
         eng.wake = null;
       }
+      usageStart();
       renderRunning();
       FS.emit('metronome:running', true); // the Android app keeps playing with the screen off while this is on
     }
@@ -174,6 +217,7 @@
       eng.wake = null;
       renderRunning();
       resetVisuals();
+      usageStop();
       FS.emit('metronome:running', false);
     }
     FS.on('metronome:stop', stop); // e.g. the Stop button in the Android app's notification
@@ -447,6 +491,22 @@
         h('p', { class: 'hint' }, 'If the clicks sound after the lights flash (common with Bluetooth speakers), move right; if before, move left.'))
     );
 
+    // Apps only: a year of days, shaded by minutes played.
+    const usageOf = (k) => (m.usage && +m.usage[k]) || 0;
+    const calendar = FS.standalone
+      ? FS.heatmap({
+          label: 'Metronome practice calendar: minutes played per day',
+          value: usageOf,
+          level: (secs) => (secs >= 1800 ? 4 : secs >= 900 ? 3 : secs >= 300 ? 2 : 1),
+          tip: (d, secs) => `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}: ${secs ? FS.fmtMinutes(secs) : 'not used'}`,
+          summary: (keys) => {
+            const days = keys.filter(usageOf);
+            const total = days.reduce((a, k) => a + usageOf(k), 0);
+            return days.length ? `${days.length} day${days.length === 1 ? '' : 's'} · ${FS.fmtMinutes(total)} in total` : 'Nothing yet — days you play the metronome fill a square';
+          },
+        })
+      : null;
+
     panel.append(
       h('div', { class: 'met-layout' },
         h('div', { class: 'card met-main' },
@@ -484,7 +544,8 @@
             ),
             h('p', { class: 'muted small' }, 'Mute the click for a few bars to test your internal time.'),
             h('div', { class: 'inline wrap gap-lg' }, gapPlay, gapMute)
-          )
+          ),
+          calendar && h('div', { class: 'card met-calendar' }, h('h3', { class: 'section-title' }, 'Practice calendar'), calendar.el)
         )
       )
     );

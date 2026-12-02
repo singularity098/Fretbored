@@ -45,7 +45,7 @@
 
     /*
      * Daily streak: stats.streak = { count, last, best } — count of consecutive days that reached
-     * DAILY_GOAL, ending on `last` (a day key). Kept separately so it can outlive the 90-day
+     * DAILY_GOAL, ending on `last` (a day key). Kept separately so it can outlive the year of
      * history; rebuilt from that history the first time (progress saved before streaks existed).
      */
     function initStreak() {
@@ -231,6 +231,25 @@
       h('div', { class: 'tr-goal' }, h('div', { class: 'tr-goal-track', role: 'progressbar', 'aria-label': `Today's goal: ${DAILY_GOAL} notes`, 'aria-valuemin': 0, 'aria-valuemax': DAILY_GOAL }, goalBar), goalText));
     const noteGrid = h('div', { class: 'tr-acc-grid' });
     const stringGrid = h('div', { class: 'tr-acc-grid' });
+    // Apps only (see heatmap.js): a year of practice days, shaded by notes answered.
+    const calendar = FS.standalone
+      ? FS.heatmap({
+          label: 'Trainer practice calendar: notes answered per day',
+          value: (k) => (st.stats.days[k] || [0])[0],
+          level: (n) => (n >= 2 * DAILY_GOAL ? 4 : n >= DAILY_GOAL ? 3 : n >= DAILY_GOAL / 2 ? 2 : 1),
+          tip: (d, n) => {
+            const rec = st.stats.days[dayKey(d)];
+            const day = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            if (!n) return `${day}: no practice`;
+            return `${day}: ${n} note${n === 1 ? '' : 's'}, ${Math.round((100 * rec[1]) / n)}% correct${n >= DAILY_GOAL ? ' — goal reached' : ''}`;
+          },
+          summary: (keys) => {
+            const days = keys.filter((k) => st.stats.days[k]);
+            const total = days.reduce((a, k) => a + st.stats.days[k][0], 0);
+            return days.length ? `${days.length} practice day${days.length === 1 ? '' : 's'} · ${total} notes` : 'No practice yet — every day you train fills a square';
+          },
+        })
+      : null;
     const resetStatsBtn = h('button', { class: 'btn ghost small', onclick: () => resetStats() }, 'Reset progress');
 
     const fbHost = h('div');
@@ -264,6 +283,8 @@
         streakBox,
         h('h3', { class: 'section-title' }, 'Last 7 days'),
         history,
+        calendar && h('h3', { class: 'section-title' }, 'Practice calendar'),
+        calendar && calendar.el,
         h('h3', { class: 'section-title' }, 'Accuracy and speed by note'),
         noteGrid,
         h('h3', { class: 'section-title' }, 'Accuracy and speed by string'),
@@ -440,9 +461,7 @@
         sk.best = Math.max(sk.best, sk.count);
         FS.toast(`🔥 ${DAILY_GOAL} notes today — ${sk.count}-day streak!`);
       }
-      // Keep 90 days of history.
-      const cutoff = dayKey(new Date(Date.now() - 90 * 864e5));
-      for (const k of Object.keys(S.days)) if (k < cutoff) delete S.days[k];
+      FS.pruneDays(S.days); // a year of history (the apps' practice calendar shows it)
       FS.save();
       renderProgress();
     }
@@ -675,6 +694,8 @@
           )
         );
       }
+
+      if (calendar) calendar.render();
 
       // overall: average answer time the cells are compared with to flag slow ones
       const accCell = (name, rec, overall, extra) => {

@@ -39,6 +39,8 @@
     }
     const focusNote = h('div', { class: 'hint pent-note' });
     const resetBtn = h('button', { class: 'btn ghost', title: 'Undo manual edits', onclick: () => reset() }, 'Reset');
+    // Clear: an empty board to tap a scale (or any set of notes) onto and have it named.
+    const clearBtn = h('button', { class: 'btn ghost small clear-btn', title: 'Remove every note from the fretboard', onclick: () => clear() }, 'Clear');
 
     const fbHost = h('div');
 
@@ -69,7 +71,8 @@
         h('div', { class: 'tap-row' },
           h('span', { class: 'field-label' }, 'Tap to'),
           tapSeg,
-          h('span', { class: 'hint' }, 'Add / remove changes that note everywhere · Right-click or long-press a note to make it the root'))
+          clearBtn,
+          h('span', { class: 'hint' }, 'Add / remove changes that note everywhere · Right-click or long-press a note to make it the root · Clear empties the board: the first note you tap becomes the root'))
       )
     );
 
@@ -119,6 +122,7 @@
     }
 
     function toggle(pc) {
+      if (!st.pcs) return makeRoot(pc); // empty board: the first note is the root
       if (pc === st.root) {
         FS.toast('That’s the root — long-press or right-click another note to move the root first');
         return;
@@ -138,6 +142,12 @@
       FS.save();
       stopPlaying();
       render();
+    }
+
+    function clear() {
+      stopPlaying();
+      st.pcs = 0;
+      commit(false);
     }
 
     function reset() {
@@ -192,10 +202,13 @@
       for (const s of t.SCALES.filter((x) => x.category === st.category)) scaleSel.append(h('option', { value: s.id }, s.name));
       scaleSel.value = scale ? scale.id : '';
 
+      const empty = !st.pcs;
       title.innerHTML = '';
-      title.append(h('span', { class: 'accent-text' }, t.pretty(sp.root)), ' ', scale ? scale.name : 'Custom scale');
-      sub.textContent = `${sp.intervals.length} notes · ${sp.labels.map(t.pretty).join(' ')}`;
+      if (empty) title.append(h('span', { class: 'accent-text' }, '?'), ' Empty board');
+      else title.append(h('span', { class: 'accent-text' }, t.pretty(sp.root)), ' ', scale ? scale.name : 'Custom scale');
+      sub.textContent = empty ? 'Tap the fretboard to add notes — the first one is the root' : `${sp.intervals.length} notes · ${sp.labels.map(t.pretty).join(' ')}`;
       resetBtn.hidden = !!scale;
+      clearBtn.disabled = empty;
 
       const pent = pentatonic();
       const focus = focusIvs();
@@ -242,14 +255,14 @@
             );
           }
         }
-        if (!m.sameNotes.length && !m.near.length) match.append(h('span', { class: 'match-label' }, 'No close match in the library'));
+        if (!m.sameNotes.length && !m.near.length && !empty) match.append(h('span', { class: 'match-label' }, 'No close match in the library'));
       }
 
       nowBar.set({
-        accent: t.pretty(sp.root),
-        rest: (scale ? scale.name : 'Custom scale') + (focus ? ' · pentatonic' : ''),
+        accent: empty ? '?' : t.pretty(sp.root),
+        rest: empty ? 'Empty board' : (scale ? scale.name : 'Custom scale') + (focus ? ' · pentatonic' : ''),
         notes: sp.names.filter((_, i) => !focus || focus.includes(sp.intervals[i])).map(t.pretty).join('  ·  '),
-        action: '▶ Play',
+        action: empty ? '' : '▶ Play',
       });
       renderBoard(sp);
     }
@@ -284,6 +297,7 @@
     let playing = null;
     function play() {
       stopPlaying(); // pressing Play again starts the scale over from its root
+      if (!st.pcs) return;
       const ctx = FS.audio.ctx();
       const tuning = FS.currentTuning().notes;
       let base = tuning[0];

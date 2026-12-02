@@ -4,6 +4,10 @@
   const FS = (window.FS = window.FS || {});
   const KEY = 'fretbored:v1';
 
+  // Running inside the desktop (Electron) or Android app, whose settings are also kept in a file.
+  // Practice history (the calendars) is only tracked there: a browser may clear its storage.
+  FS.standalone = !!(window.fbDesktop || window.fbAndroid);
+
   const DEFAULTS = {
     tab: 'scales',
     theme: 'dark',
@@ -55,6 +59,7 @@
       syncMs: 0, // visual offset: + delays the lights (for devices whose audio comes out late)
       gap: { on: false, play: 2, mute: 2 },
       trainer: { mode: 'off', start: 80, end: 120, step: 5, every: 4, rampBars: 32 },
+      usage: null, // apps only: seconds played per day, { 'YYYY-MM-DD': secs } (practice calendar)
     },
   };
 
@@ -115,6 +120,7 @@
     clearTimeout(timer);
     timer = setTimeout(writeNow, 150);
   };
+  FS.saveNow = writeNow; // for code that changes settings while the page is being hidden
   const flush = () => timer && writeNow();
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flush());
   window.addEventListener('pagehide', flush);

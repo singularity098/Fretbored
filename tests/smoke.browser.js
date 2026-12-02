@@ -303,6 +303,28 @@ function settingsHelpers(page) {
     await page.waitForTimeout(150);
     check(`${P} pentatonic focus: off again`, (await pent()).dim, '');
 
+    // Clear: an empty board; the first tapped note is the root and the notes are named as you go.
+    const tapIn = async (tab, s, f) => {
+      await page.$eval(`#panel-${tab} .cell[data-s="${s}"][data-f="${f}"]`, (el) => el.scrollIntoView({ block: 'center' }));
+      await page.click(`#panel-${tab} .cell[data-s="${s}"][data-f="${f}"]`);
+      await page.waitForTimeout(120);
+    };
+    const boardState = (tab) => page.evaluate((tab) => ({
+      title: document.querySelector(`#panel-${tab} .hero-title`).textContent.trim(),
+      dots: document.querySelectorAll(`#panel-${tab} .fretboard .note`).length,
+      clear: document.querySelector(`#panel-${tab} .clear-btn`).disabled,
+      play: !document.querySelector('.now-bar.show .nb-action') || document.querySelector('.now-bar.show .nb-action').hidden ? 'no play' : 'play',
+    }), tab);
+    await page.click('#panel-scales .clear-btn');
+    await page.waitForTimeout(150);
+    let cb = await boardState('scales');
+    check(`${P} scales clear: empty board`, `${cb.title} | ${cb.dots} | ${cb.clear} | ${cb.play}`, '? Empty board | 0 | true | no play');
+    await page.click('#panel-scales .tap-row button:has-text("Add / remove")');
+    for (const [s, f] of [[0, 5], [1, 3], [1, 5], [0, 0], [0, 3]]) await tapIn('scales', s, f);
+    check(`${P} scales clear: drawn notes named, first tap is the root`, await page.textContent('#panel-scales .hero-title'), 'A Minor Pentatonic');
+    await page.selectOption('#panel-scales .scale-select', 'minor');
+    await page.waitForTimeout(150);
+
     // Chords: C major open shape (x32010), then move the D string to fret 3 (F) → C E F G = Cadd11.
     await page.click('#tab-chords');
     await page.waitForTimeout(250);
@@ -391,6 +413,16 @@ function settingsHelpers(page) {
       await page.click('#settings-dialog .seg[aria-label="Guitar tone"] button:has-text("Clean")');
     });
     await shot('chords');
+    await page.click('#panel-chords .clear-btn');
+    await page.waitForTimeout(150);
+    cb = await boardState('chords');
+    check(`${P} chords clear: empty board`, `${cb.title} | ${cb.dots} | ${cb.clear} | ${cb.play}`, '? Empty board | 0 | true | no play');
+    check(`${P} chords clear: no diagram`, await page.$eval('#panel-chords .chord-box', (b) => b.innerHTML), '');
+    for (const [s, f] of [[1, 0], [2, 2], [3, 2], [4, 1], [5, 0]]) await tapIn('chords', s, f);
+    check(`${P} chords clear: drawn chord named`, await page.textContent('#panel-chords .hero-title'), 'Am');
+    await page.click('#panel-chords .root-pills .pill[data-pc="0"]');
+    await page.click('#panel-chords .pill[data-id="maj"]');
+    await page.waitForTimeout(150);
 
     // Arpeggios: C major open position, tab in playing order, position switch, playback highlight.
     await page.click('#tab-arpeggios');
@@ -417,6 +449,12 @@ function settingsHelpers(page) {
     await page.waitForTimeout(120);
     check(`${P} arpeggios: alternative chosen`, await arpTitle(), 'C6 arpeggio');
     check(`${P} arpeggios: custom tab follows the notes`, await tabFrets(), /^0 3 3 2 0 2 1 0 3 /);
+    await page.click('#panel-arpeggios .clear-btn');
+    await page.waitForTimeout(150);
+    cb = await boardState('arpeggios');
+    check(`${P} arpeggios clear: empty board`, `${cb.title} | ${cb.dots} | ${cb.clear} | ${cb.play}`, '? Empty shape | 0 | true | no play');
+    for (const [s, f] of [[1, 3], [2, 2], [3, 0]]) await tapArp(s, f);
+    check(`${P} arpeggios clear: drawn arpeggio named`, await arpTitle(), 'C major arpeggio');
     await page.click('#panel-arpeggios .root-pills .pill[data-pc="0"]');
     await page.click('#panel-arpeggios .pill[data-id="maj"]');
     await page.waitForTimeout(120);
@@ -742,6 +780,8 @@ function settingsHelpers(page) {
     await page.click('#tab-scales');
     await page.waitForTimeout(150);
     check(`${P} tuner: mic released on leaving tab`, (await page.textContent('.tn-start')).trim(), /Start tuner/);
+    // Practice calendars are for the desktop/Android apps only (tests/android.browser.js covers them).
+    check(`${P} web: no practice calendars, no metronome time kept`, await page.evaluate(() => `${document.querySelectorAll('.heatmap').length} ${JSON.stringify(FS.settings.metronome.usage)}`), '0 null');
 
     await ctx.close();
   }
