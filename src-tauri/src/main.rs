@@ -860,6 +860,7 @@ fn main() {
                     }
                     true
                 });
+                framerate::watch_paints(&view);
                 titlebar::set_webview(view);
             })?;
             Ok(())

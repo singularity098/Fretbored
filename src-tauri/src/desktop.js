@@ -306,6 +306,7 @@
   let gpu = '';
   let sync = '';
   let search = '';
+  let gtkLine = '';
   let lastCounters = null;
 
   function gpuName() {
@@ -368,6 +369,18 @@
           `${c.encoderCalls ? `, crtc ${c.lastCrtc}` : ''}` +
           (sn ? `\nWebKit saw ${sn.name}: ${sn.connected ? 'connected' : 'NOT connected'} · encoder ${sn.encoder} · ${sn.modes} modes · ${sn.mm.join('×')} → ${sn.gave.join('×')} mm` : '');
       }
+      // GTK's side (framerate.rs watch_paints): a moving page only gets a new frame after GTK
+      // has drawn the last one, so these say whether GTK keeps up with the screen.
+      const g = c && c.gtk;
+      const lg = lastCounters && lastCounters.c.gtk;
+      if (g && lg) {
+        const s = (now - lastCounters.t) / 1000;
+        const draws = g.draws - lg.draws;
+        const avg = draws ? (g.drawUs - lg.drawUs) / draws / 1000 : 0;
+        gtkLine = `GTK: ${Math.round(draws / s)} draws/s of ${Math.round((g.cycles - lg.cycles) / s)} cycles` +
+          (draws ? ` · draw ${avg.toFixed(1)} ms, worst ${(g.drawMaxUs / 1000).toFixed(1)}` : '') +
+          ` · refresh ${(g.refreshUs / 1000).toFixed(1)} ms`;
+      }
       if (c) lastCounters = { t: now, c };
     }).catch(() => {});
     getInfo();
@@ -382,7 +395,7 @@
     if (fpsEl) fpsEl.remove();
     fpsEl = null;
     lastCounters = null;
-    sync = search = '';
+    sync = search = gtkLine = '';
   }
 
   function draw() {
@@ -429,6 +442,7 @@
       `frame ${(sum / count).toFixed(1)} ms · worst ${worst.toFixed(1)} ms · slow ${slow}/${count}`,
       `sync: ${sync || '…'}`,
     ];
+    if (gtkLine) lines.push(gtkLine);
     if (search && !/^screen vblank/.test(sync)) lines.push(search);
     if (info) {
       lines.push(`WebKitGTK ${info.webkit} · ${info.backend || '?'} · accel ${info.hwAccel || '?'}`);

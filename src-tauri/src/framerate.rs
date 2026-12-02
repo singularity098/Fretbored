@@ -474,5 +474,67 @@ pub fn counters() -> Value {
         "encoderCalls": ENCODER_CALLS.load(Ordering::Relaxed),
         "lastCrtc": LAST_CRTC.load(Ordering::Relaxed),
         "seen": SEEN.lock().ok().and_then(|s| s.clone()),
+        "gtk": gtk_counters(),
+    })
+}
+
+// ---- The GTK side of a frame ----
+// WebKit renders a page frame in the web process and hands it to this process; GTK draws it at
+// its next frame-clock cycle, and only then is WebKit told it may render the next one
+// (AcceleratedBackingStore::paint → frameDone). So while the page moves, a frame needs the whole
+// trip (render, hand over, GTK paint) inside one refresh to keep 120 fps — WebKit's vblank waits
+// can run at 120/s while the page only shows 60. An idle page has nothing to hand over, so it
+// reaches 120. These counters show what GTK does: how many cycles drew the web view and how
+// long they took (layout + paint + buffer swap), and the refresh interval GTK believes in.
+static GTK_CYCLES: AtomicU64 = AtomicU64::new(0);
+static GTK_DRAWS: AtomicU64 = AtomicU64::new(0);
+static GTK_DRAW_US: AtomicU64 = AtomicU64::new(0);
+static GTK_DRAW_MAX_US: AtomicU64 = AtomicU64::new(0);
+static GTK_REFRESH_US: AtomicI64 = AtomicI64::new(0);
+
+/// Hooks the web view's frame clock (once it has one). Main thread.
+pub fn watch_paints(view: &webkit2gtk::WebView) {
+    use gtk::prelude::*;
+    use std::cell::Cell;
+    thread_local! {
+        static START: Cell<i64> = const { Cell::new(0) };
+        static DREW: Cell<bool> = const { Cell::new(false) };
+    }
+    fn hook(view: &webkit2gtk::WebView) {
+        let Some(clock) = view.frame_clock() else { return };
+        clock.connect_before_paint(|_| {
+            START.with(|s| s.set(gtk::glib::monotonic_time()));
+            DREW.with(|d| d.set(false));
+        });
+        clock.connect_after_paint(|clock| {
+            GTK_CYCLES.fetch_add(1, Ordering::Relaxed);
+            let (refresh, _) = clock.refresh_info(clock.frame_time());
+            GTK_REFRESH_US.store(refresh, Ordering::Relaxed);
+            if DREW.with(|d| d.get()) {
+                let us = (gtk::glib::monotonic_time() - START.with(|s| s.get())).max(0) as u64;
+                GTK_DRAWS.fetch_add(1, Ordering::Relaxed);
+                GTK_DRAW_US.fetch_add(us, Ordering::Relaxed);
+                GTK_DRAW_MAX_US.fetch_max(us, Ordering::Relaxed);
+            }
+        });
+    }
+    view.connect_draw(|_, _| {
+        DREW.with(|d| d.set(true));
+        gtk::glib::Propagation::Proceed
+    });
+    if view.is_realized() {
+        hook(view);
+    }
+    view.connect_realize(hook);
+}
+
+/// GTK's counters for the overlay; the worst draw time restarts at each read.
+fn gtk_counters() -> Value {
+    json!({
+        "cycles": GTK_CYCLES.load(Ordering::Relaxed),
+        "draws": GTK_DRAWS.load(Ordering::Relaxed),
+        "drawUs": GTK_DRAW_US.load(Ordering::Relaxed),
+        "drawMaxUs": GTK_DRAW_MAX_US.swap(0, Ordering::Relaxed),
+        "refreshUs": GTK_REFRESH_US.load(Ordering::Relaxed),
     })
 }

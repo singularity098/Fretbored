@@ -106,7 +106,11 @@ with user-visible changes — the owner asked for that.
   measures rAF intervals (fps, worst, slow frames, graph), polls `render_counters` (vblank waits/s; while not synced,
   how far WebKit's search got: connector lookups, too-early ones, sizes fixed, encoder/CRTC, and the matched connector's
   connected/encoder/modes/size as WebKit saw it) and
-  `render_info` (WebKit version, backend, screens with GDK vs DRM sizes, the 60-fps preference, WEBKIT_* env). The
+  `render_info` (WebKit version, backend, screens with GDK vs DRM sizes, the 60-fps preference, WEBKIT_* env),
+  plus a "GTK:" line (`watch_paints` in framerate.rs: web-view draws/s vs frame-clock cycles/s, draw-cycle time,
+  GTK's refresh interval). Why it matters: WebKit hands each page frame to the UI process and only renders the
+  next after GTK3 has painted it (`AcceleratedBackingStore::paint` → `frameDone`), so vblank waits can run at
+  120/s while a *moving* page shows 60 (owner, Wayland 4K-ish scale 2: 120 fps idle, 60 when scrolling/metronome). The
   page's WebGL GPU name is a fake "Apple GPU" in WebKit; `webkit://gpu` shows the real one.
 - **X11 vs Wayland:** the AppImage's GTK hook (linuxdeploy-plugin-gtk) exports `GDK_BACKEND=x11`, so by default the
   app runs through XWayland, where WebKitGTK animates on a ~60 fps timer (owner on a 120 Hz screen: scrolling and
