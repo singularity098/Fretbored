@@ -99,7 +99,9 @@ with user-visible changes — the owner asked for that.
   appends it to `single-launcher.sh` (template: `@VERSION@`, `@ID@` = archive hash, `@ICON@` = base64 icon-512,
   `@OFFSET@` = payload byte offset, zero-padded so filling it in doesn't move the payload). The script unpacks it once to
   `~/.cache/fretbored/fretbored-<version>-<id>.asar` (deleting older ones) and `exec`s `$FRETBORED_ELECTRON`, else
-  `electron`, else the newest `electronNN` on PATH (Arch's versioned packages). `--install`/`--uninstall` write/remove
+  `electron`, else the newest executable `electronNN` on PATH or `/usr/lib/electronNN/electron` (Arch's versioned packages),
+  found with shell globs only (the first version piped `ls` through sed and failed on the owner's CachyOS machine, cause
+  unknown). `--install`/`--uninstall` write/remove
   `~/.local/share/applications/fretbored.desktop` + the hicolor icon. `app.isPackaged` is false there; `webRoot()` still
   picks `web/` because no `../index.html` sits next to the archive. main.js refuses Electron < 35 with a dialog
   (`MIN_ELECTRON`; `contextBridge.executeInMainWorld` needs it). The Wayland relaunch reuses `process.argv` (archive path

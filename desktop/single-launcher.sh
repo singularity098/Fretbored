@@ -64,17 +64,29 @@ EOF
 esac
 
 # Electron: $FRETBORED_ELECTRON, else `electron`, else the newest versioned one (Arch's electron37,
-# electron38, …). main.js shows an error if it is older than 35.
+# electron38, …) on PATH or in /usr/lib/electronNN. main.js shows an error if it is older than 35.
+# Plain shell globs, no ls/sed: the user's own ls (an alias target or wrapper) can't break it.
 electron=${FRETBORED_ELECTRON:-}
 if [ -z "$electron" ]; then
   electron=$(command -v electron 2>/dev/null || true)
 fi
+best=0
+pick() { # $1 = candidate file, $2 = its major version (digits only)
+  case $2 in ''|*[!0-9]*) return 0 ;; esac
+  if [ -f "$1" ] && [ -x "$1" ] && [ "$2" -gt "$best" ]; then best=$2; electron=$1; fi
+}
 if [ -z "$electron" ]; then
-  newest=$(IFS=:; for d in $PATH; do ls "$d" 2>/dev/null; done | sed -n 's/^electron\([0-9][0-9]*\)$/\1/p' | sort -rn | head -n 1)
-  [ -n "$newest" ] && electron=$(command -v "electron$newest")
+  oldifs=$IFS; IFS=:
+  for d in $PATH; do
+    [ -n "$d" ] || d=.
+    for f in "$d"/electron[0-9]*; do pick "$f" "${f##*/electron}"; done
+  done
+  IFS=$oldifs
+  for f in /usr/lib/electron[0-9]*/electron /usr/lib64/electron[0-9]*/electron /opt/electron[0-9]*/electron; do
+    v=${f%/electron}; pick "$f" "${v##*/electron}"
+  done
 fi
-[ -n "$electron" ] || fail "Electron is not installed. Install it (Arch / CachyOS: sudo pacman -S electron) or set FRETBORED_ELECTRON."
-
+[ -n "$electron" ] || fail "Electron is not installed: no electron or electronNN in PATH ($PATH) or /usr/lib/electronNN. Install it (Arch / CachyOS: sudo pacman -S electron) or set FRETBORED_ELECTRON=/path/to/electron."
 if [ ! -f "$app" ]; then
   mkdir -p "$cache"
   rm -f "$cache"/fretbored-*.asar # older versions
