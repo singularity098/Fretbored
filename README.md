@@ -1,20 +1,21 @@
 # <img src="assets/icon.svg" width="32" height="32" alt=""> Fretbored
 
-Guitar scales, chords, circle of fifths and a precise metronome — in the browser, with no dependencies. 
+Guitar and bass practice in the browser: scales, chords, arpeggios, circle of fifths, a fretboard trainer, a tuner and a precise metronome — plain HTML/CSS/JS with no dependencies. Also available as an installable web app, a Linux desktop app and an Android app.
 
 ![Fretbored's Scales tab: C major across the whole fretboard](docs/screenshots/desktop-scales.png)
 
-- **Scales**: any key, ~55 scales across Common / Rare / Exotic. Click frets to add or remove notes and Fretbored works out which scale you've made; right-click or long-press to change the root.
-- **Chords**: 12 core chord types plus ~25 advanced ones, generated as playable voicings for your tuning in several positions up the neck, shown as a chord diagram and as tablature (e.g. x32010). Edit the shape and the chord is re-identified (including slash chords).
-- **Arpeggios**: arpeggio shapes for every chord type — the five CAGED positions or sweep-picking shapes (6/5/4/3-string) — shown on the fretboard and as tablature, with up/down playback from slow up to “max shred” (20 notes a second). Tap notes on the fretboard to build your own shape and the arpeggio is identified that follows along in the tab.
-- **Circle of Fifths**: pick a key and mode to see diatonic chords with Roman numerals, key signature and related keys.
+- **Scales**: any key, ~55 scales across Common / Rare / Exotic. Click frets to add or remove notes and Fretbored works out which scale you've made; right-click or long-press (or the *Tap to: Set root* switch) to change the root. Scales that share the same notes are listed (C Major = D Dorian = A Natural Minor …).
+- **Chords**: 12 core chord types plus ~25 advanced ones, generated as playable voicings for your tuning in several positions up the neck, shown as a chord diagram and as tablature (e.g. x32010). Edit the shape and the chord is re-identified (including slash chords and alternative names); *All chord tones* shows every chord tone on the neck.
+- **Arpeggios**: arpeggio shapes for every chord type — the five CAGED positions or sweep-picking shapes (6/5/4/3-string) — shown on the fretboard and as tablature, with up/down playback from slow up to “max shred” (20 notes a second). Tap notes on the fretboard to build your own shape: the arpeggio is identified from its notes, and the tab and playback follow it.
+- **Circle of Fifths**: pick a key and mode (or tap a segment of the wheel) to see the diatonic chords with Roman numerals (tap to hear them), key signature, relative keys and the mode's character; *Show on fretboard* opens the scale on the Scales tab.
 - **Trainer**: fretboard note games — name the highlighted note, or find every place a note occurs — with fret/string practice areas, naturals-only, answer timing with speed-bonus points, weak-spot focus (misses and slow notes), sound, a 60-second challenge, a daily streak (50 notes a day), and saved progress (7-day history, accuracy and speed by note and string).
 - **Tuner**: traditional needle and strobe modes, instrument (per-string, using your tuning) or chromatic, adjustable A4 reference, reference tones and a microphone picker (system default unless you choose one).
-- **Metronome**: tap tempo, accents, odd-meter grouping, subdivisions, step and gradual tempo trainer, gap trainer, and a visual-sync adjustment for devices with audio delay. Sample-accurate Web Audio scheduling.
+- **Metronome**: 20–300 BPM, tap tempo, keyboard control (Space, ↑/↓, T), accents, odd-meter grouping, subdivisions, step and gradual tempo trainer, gap trainer, Classic/Digital/Beep click sounds, and a visual-sync adjustment for devices with audio delay. Sample-accurate Web Audio scheduling.
+- A slim bar on Scales, Chords, Arpeggios and Circle of Fifths always shows what you're looking at (name and notes) with its play button — at the bottom of the screen on phones; on desktop it sits under the fretboard, which stays pinned below the top bar while you scroll.
 - Guitar settings (in Settings, ⚙ at the top — the same for every tab): 4–8 strings (guitar and bass), preset and custom tunings, 21/22/24 frets, note or interval labels (note dot colours follow the app theme), clean or overdriven guitar tone with palm mute, reverb and delay, ebony/rosewood/maple, left-handed mode, and a sideways or vertical layout on phones (the vertical board on Chords and Arpeggios shows just the current shape, with a button for the whole neck).
 - App colour themes: Dark (default), Light, AMOLED Black, Dracula, Solarized, Tokyo Night and Catppuccin Latte / Frappé / Macchiato / Mocha — pick one from the palette button at the top.
 - App styles for the note dots, buttons and tabs, combined with any colour theme: Ring (default: dark dots with a coloured ring), Classic (filled dots) and Target — in the same palette menu.
-- **Settings** (⚙ at the top): the guitar settings, arpeggio direction and speed, the Trainer's game, frets, quiz strings and options, the metronome's click sound — and backup: export everything (settings, custom tunings, Trainer history and streak) to a file and import it on another device.
+- **Settings** (⚙ at the top): the guitar settings, arpeggio direction and speed, the Trainer's game, frets, quiz strings and options, the metronome's click sound, volumes and visual sync — and backup: export everything (settings, custom tunings, Trainer history and streak) to a file and import it on another device.
 - On phones, swipe the page left or right to move between tabs — the page follows your finger.
 
 ## Screenshots
@@ -38,9 +39,9 @@ On a phone (vertical fretboard layout):
 
 ## Running it
 
-Open `index.html` in a browser — that's it. It works offline from disk; everything is bundled, and every sound (including the metronome clicks) is generated in code.
+Open `index.html` in a browser — that's it. It works offline from disk; everything is bundled, and every sound (including the metronome clicks) is generated in code. The one exception is the tuner: browsers may refuse the microphone on a page opened from disk (it needs a secure page — https or `localhost`), so use the hosted site or a local server for it.
 
-To serve it locally instead: `npx http-server .` (or any static server).
+To serve it locally instead: `python3 -m http.server` or `npx http-server .` (any static server works).
 
 ## Install it as an app
 
@@ -157,9 +158,11 @@ Live site: **https://singularity098.github.io/fretbored/**
 - `node tests/pitch.test.js` — pitch detector accuracy tests.
 - `node tests/smoke.browser.js` — headless-Chromium smoke test of every tab (desktop + phone); needs Playwright.
 - `node tests/pwa.browser.js` — installable-app test (installability, offline, updates) over a local server.
+- `node tests/android.browser.js` — the Android app's page side in headless Chromium, with a fake native bridge.
 - `node tools/screenshots.js [tab ...]` — re-captures the README screenshots in `docs/screenshots/` (default settings, desktop + phone).
 - `node tools/make-icons.js` — re-renders the PNG app icons from `assets/icon.svg` / `assets/icon-maskable.svg`.
-- `desktop/` — the Linux desktop wrapper (see *Linux desktop app*); `xvfb-run -a node tests/desktop.electron.js` tests it (after `npm ci` there).
+- `desktop/` — the Linux desktop wrapper (see *Linux desktop app*); `xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.electron.js` and `… node tests/desktop.single.js` (the system-Electron package) test it, after `npm ci` there.
+- `android/` — the Android wrapper (see *Android app*); `./gradlew assembleRelease lintRelease` there builds and checks it.
 - `CLAUDE.md` — architecture, conventions and hard-won browser notes for AI-assisted development.
 
 | File | Purpose |
@@ -167,12 +170,15 @@ Live site: **https://singularity098.github.io/fretbored/**
 | `js/theory.js` | Note spelling, scale & chord library, matching, voicing generator |
 | `js/tunings.js` | Preset tunings |
 | `js/store.js` | Settings persistence, events, helpers |
-| `js/audio.js` | Web Audio context, plucked-string synth, sample playback |
+| `js/audio.js` | Web Audio context, plucked-string synth, tone / reverb / delay chain, generated metronome clicks |
 | `js/fretboard.js` | Shared SVG fretboard |
+| `js/nowbar.js` | The pinned "now viewing" bar with the play button, and the pinned fretboard on desktop |
 | `js/fbcontrols.js` | Guitar settings fields (tuning, frets, tone, wood…) and custom tuning editor |
 | `js/settings.js` | The Settings dialog (guitar, tab options, backup) |
 | `js/pitch.js` | Pitch detection (McLeod pitch method) |
 | `js/scales.js`, `js/chords.js`, `js/arpeggios.js`, `js/circle.js`, `js/trainer.js`, `js/metronome.js`, `js/tuner.js` | The tabs |
-| `js/app.js` | Tabs, theme, startup |
+| `js/app.js` | Tabs, themes and styles, phone swipe, install/service-worker setup, startup |
+| `css/style.css` | All styles, one block of colour variables per theme |
+| `sw.js`, `manifest.webmanifest` | Offline cache and install manifest for the installable app |
 
 See [Requirements.md](Requirements.md) for the full feature list.
