@@ -119,6 +119,13 @@ const geometry = (id) => {
   // Microphone for the tuner.
   const perm = await page.evaluate(() => navigator.permissions.query({ name: 'microphone' }).then((p) => p.state).catch((e) => String(e)));
   ok(perm === 'granted', `microphone permission granted (${perm})`);
+  // MIDI for drum timing: Electron asks for it as 'midiSysex' even with sysex: false. Without MIDI
+  // hardware/ALSA the request may still fail, but never as a refusal.
+  const midi = await page.evaluate(() => Promise.race([
+    navigator.requestMIDIAccess({ sysex: false }).then(() => 'ok', (e) => e.name),
+    new Promise((r) => setTimeout(() => r('timeout'), 5000)),
+  ]));
+  ok(midi !== 'NotAllowedError' && midi !== 'SecurityError', `MIDI access not refused (${midi})`);
   // Web Audio runs without a click (autoplay policy).
   const audio = await page.evaluate(async () => {
     const ctx = FS.audio.ctx();

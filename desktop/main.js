@@ -452,12 +452,15 @@ ipcMain.handle('fb:render-info', async (e) => {
 app.whenReady().then(() => {
   if (relaunching) return;
   // Only the microphone (the tuner), the list of microphones (its picker) and MIDI input without
-  // sysex (the metronome's drum timing) are allowed.
+  // sysex (the metronome's drum timing) are allowed. Electron asks for MIDI as 'midiSysex' even when
+  // the page calls requestMIDIAccess({ sysex: false }) (tested on 45), so both names must pass; the
+  // page itself never asks for sysex.
   const ses = session.defaultSession;
+  const midi = (p) => p === 'midi' || p === 'midiSysex';
   ses.setPermissionRequestHandler((wc, permission, cb, details) => {
-    cb((permission === 'media' && !(details.mediaTypes || []).includes('video')) || permission === 'midi');
+    cb((permission === 'media' && !(details.mediaTypes || []).includes('video')) || midi(permission));
   });
-  ses.setPermissionCheckHandler((wc, permission) => permission === 'media' || permission === 'midi');
+  ses.setPermissionCheckHandler((wc, permission) => permission === 'media' || midi(permission));
   createWindow();
 });
 
