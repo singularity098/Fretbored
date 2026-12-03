@@ -87,6 +87,12 @@ function settingsHelpers(page) {
 
   for (const [name, viewport] of [['desktop', { width: 1366, height: 900 }], ['phone', { width: 390, height: 844 }]]) {
     const ctx = await browser.newContext({ viewport, hasTouch: name === 'phone', permissions: ['microphone'] });
+    // A fake e-drum module for the metronome's drum timing (Web MIDI).
+    await ctx.addInitScript(() => {
+      const input = { id: 'td', name: 'Fake Kit', state: 'connected', onmidimessage: null };
+      window.__midi = input;
+      navigator.requestMIDIAccess = () => ((window.__midiAsked = (window.__midiAsked || 0) + 1), Promise.resolve({ inputs: new Map([['td', input]]), onstatechange: null }));
+    });
     const page = await ctx.newPage();
     const { openSettings, closeSettings, inSettings } = settingsHelpers(page);
     page.on('pageerror', (e) => failures.push(`[${name}] page error: ${e.message}`));
@@ -756,6 +762,48 @@ function settingsHelpers(page) {
     await inSettings(() => page.click('.sync-info button:has-text("Reset")'));
     check(`${P} metronome: sync reset`, (await page.textContent('.sync-val')).trim(), 'In sync (0 ms)');
     await shot('metronome');
+
+    // Drum timing: collapsed by default, MIDI asked for only once it's opened; hits scored against the grid.
+    check(`${P} drums: collapsed by default, no MIDI request`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${window.__midiAsked || 0}`), 'true 0');
+    await page.click('.dt-toggle');
+    await page.waitForTimeout(150);
+    check(`${P} drums: opens and lists the device`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${FS.settings.metronome.drums.open} ${document.querySelector('.dt-status').textContent}`), 'false true Listening to Fake Kit');
+    await page.selectOption('.dt-grid', '8');
+    await page.click('.start-btn');
+    // Kick on the beat 12 ms late, hi-hat on the "and" 6 ms early (sent on the audible clock).
+    await page.evaluate(async () => {
+      const eng = FS.metronome.engine;
+      const ctx = FS.audio.ctx();
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const audible = () => { const ts = ctx.getOutputTimestamp(); return ts.contextTime + (performance.now() - ts.performanceTime) / 1000; };
+      const send = (note, at) => window.__midi.onmidimessage({ data: [0x99, note, 100], timeStamp: performance.now() - (audible() - at) * 1000 });
+      for (let k = 0; k < 8; k++) {
+        let b;
+        while (!(b = eng.log.find((x) => x.time > audible() + 0.03))) await sleep(5);
+        for (const [o, err, note] of [[0, 12, 36], [0.5, -6, 42]]) {
+          const at = b.time + o * b.dur + err / 1000;
+          while (audible() < at) await sleep(2);
+          send(note, at); // stamped with the exact time, so the score doesn't depend on timer jitter
+        }
+      }
+      await sleep(200);
+    });
+    const dstats = await page.evaluate(() => {
+      const st = FS.metronome.drums.stats;
+      const lane = (i) => Math.round(st.lanes[i].sum / st.lanes[i].n);
+      return `${st.n} ${Math.round(st.sum / st.n)} kick:${lane(4)} hh:${lane(1)} ok:${st.ok}`;
+    });
+    check(`${P} drums: hits scored per drum`, dstats, '16 3 kick:12 hh:-6 ok:16');
+    check(`${P} drums: average readout`, await page.$eval('.dt-stat', (e) => e.innerText.replace(/\s+/g, ' ')), /^[−+]?\d+ ms LAST HIT/i);
+    await page.click('.dt-card .seg button:has-text("±10")');
+    check(`${P} drums: tighter window re-scores`, await page.evaluate(() => FS.metronome.drums.stats.ok), 8);
+    await page.click('.dt-card button:has-text("Match my average")');
+    check(`${P} drums: match average sets compensation`, await page.evaluate(() => `${FS.settings.metronome.drums.offsetMs} ${Math.round(FS.metronome.drums.stats.sum)}`), /^3 -?\d$/);
+    await page.click('.start-btn');
+    if (shots) await page.locator('.dt-card').screenshot({ path: path.join(shots, `${name}-drums.png`) });
+    await page.evaluate(() => { const d = FS.settings.metronome.drums; d.offsetMs = 0; d.tolerance = 20; d.grid = 'click'; });
+    await page.click('.dt-toggle');
+    check(`${P} drums: collapses again`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${FS.settings.metronome.drums.open}`), 'true false');
 
     // Tuner: fake mic plays A2 +8 cents.
     await page.click('#tab-tuner');

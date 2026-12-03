@@ -25,6 +25,7 @@ const FILES = [
   'js/circle.js',
   'js/heatmap.js',
   'js/trainer.js',
+  'js/drums.js',
   'js/metronome.js',
   'js/pitch.js',
   'js/tuner.js',

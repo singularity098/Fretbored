@@ -451,12 +451,13 @@ ipcMain.handle('fb:render-info', async (e) => {
 
 app.whenReady().then(() => {
   if (relaunching) return;
-  // Only the microphone (the tuner) and the list of microphones (its picker) are allowed.
+  // Only the microphone (the tuner), the list of microphones (its picker) and MIDI input without
+  // sysex (the metronome's drum timing) are allowed.
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, cb, details) => {
-    cb(permission === 'media' && !(details.mediaTypes || []).includes('video'));
+    cb((permission === 'media' && !(details.mediaTypes || []).includes('video')) || permission === 'midi');
   });
-  ses.setPermissionCheckHandler((wc, permission) => permission === 'media');
+  ses.setPermissionCheckHandler((wc, permission) => permission === 'media' || permission === 'midi');
   createWindow();
 });
 

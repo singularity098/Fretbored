@@ -59,6 +59,7 @@
       syncMs: 0, // visual offset: + delays the lights (for devices whose audio comes out late)
       gap: { on: false, play: 2, mute: 2 },
       trainer: { mode: 'off', start: 80, end: 120, step: 5, every: 4, rampBars: 32 },
+      drums: { open: false, input: '', grid: 'click', window: 4, tolerance: 20, offsetMs: 0 }, // MIDI drum timing (drums.js)
       usage: null, // apps only: seconds played per day, { 'YYYY-MM-DD': secs } (practice calendar)
     },
   };

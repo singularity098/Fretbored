@@ -104,6 +104,7 @@
       startTime: 0,
       sources: [],
       queue: [],
+      log: [], // every scheduled beat of this run, kept ~20 s (the drum timeline's grid)
       current: null,
       wake: null,
     };
@@ -180,7 +181,9 @@
       eng.nextTime = ctx.currentTime + 0.1;
       eng.startTime = eng.nextTime;
       eng.queue = [];
+      eng.log = [];
       eng.current = null;
+      drums.started();
       schedule();
       startTicker();
       requestAnimationFrame(draw);
@@ -217,6 +220,7 @@
       eng.wake = null;
       renderRunning();
       resetVisuals();
+      drums.stopped();
       usageStop();
       FS.emit('metronome:running', false);
     }
@@ -283,7 +287,10 @@
           eng.sources.push({ src: FS.audio.playBuffer(buf, time), time, onsets: offs.map((o) => time + o * dur) });
         }
       }
-      eng.queue.push({ time, dur, beat: eng.beat, bar: eng.bar, n: eng.count, silent, lvl, bpm: eng.liveBpm });
+      const b = { time, dur, beat: eng.beat, bar: eng.bar, n: eng.count, silent, lvl, bpm: eng.liveBpm };
+      eng.queue.push(b);
+      eng.log.push(b);
+      if (eng.log.length > 32 && eng.log[0].time < time - 20) eng.log = eng.log.filter((x) => x.time >= time - 20);
     }
 
     function advance() {
@@ -507,6 +514,17 @@
         })
       : null;
 
+    // Drum timing (MIDI e-drums against the grid) — collapsed by default; see drums.js.
+    const drumHost = h('div', { class: 'dt-host' });
+    const drums = FS.drumTiming({
+      host: drumHost,
+      settings: m.drums,
+      beats: () => eng.log,
+      running: () => eng.running,
+      audibleNow: () => audibleNow(FS.audio.ctx()),
+      subdivision: () => SUB_BY_ID[m.subdivision],
+    });
+
     panel.append(
       h('div', { class: 'met-layout' },
         h('div', { class: 'card met-main' },
@@ -520,6 +538,7 @@
           h('p', { class: 'hint center kbd-hint' }, 'Space start/stop · ↑/↓ tempo (Shift ×5) · T tap')
         ),
         h('div', { class: 'met-side' },
+          drumHost,
           h('div', { class: 'card' },
             h('h3', { class: 'section-title' }, 'Meter'),
             h('div', { class: 'inline wrap gap-lg' },
@@ -796,7 +815,7 @@
     });
 
     renderAll();
-    FS.metronome = { start, stop, engine: eng };
+    FS.metronome = { start, stop, engine: eng, drums };
   };
 
   // Exposed for tests.
