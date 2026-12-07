@@ -1089,6 +1089,7 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
 .dt-chev { color: var(--text-3); font-size: 14px; transition: transform 0.15s; }
 .dt-card.open .dt-chev { transform: rotate(90deg); }
 .dt-body { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.dt-full { display: flex; flex-direction: column; gap: 12px; }
 .dt-body .hint { margin-top: 0; }
 .dt-conn { gap: 10px; }
 .dt-led { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border-strong); }

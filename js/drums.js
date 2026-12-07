@@ -128,8 +128,9 @@
     const resetBtn = h('button', { class: 'btn ghost small', onclick: () => { resetStats(); hits = []; pending = []; render(); drawOnce(); } }, 'Reset');
     const field = (label, ...ctl) => h('div', { class: 'field' }, h('span', { class: 'field-label' }, label), ...ctl);
 
-    const body = h('div', { class: 'dt-body' },
-      h('div', { class: 'inline dt-conn' }, led, status),
+    // Everything below the connection line; hidden while no MIDI device is there to use (only the
+    // message shows), and shown by itself as soon as one is connected (onstatechange → listen).
+    const full = h('div', { class: 'dt-full' },
       canvas,
       h('div', { class: 'dt-stats' }, stat('last', 'Last hit'), stat('avg', 'Average'), stat('spread', 'Spread'), stat('ok', 'On time'), stat('n', 'Hits')),
       h('div', { class: 'inline wrap gap-lg dt-fields' },
@@ -145,6 +146,8 @@
       ),
       h('p', { class: 'hint' }, 'Plug your e-drum module in by USB and start the metronome. Lines show the perfect timing; each dot is a hit, coloured by how close it landed. If every hit reads late by about the same amount, that\'s your module\'s delay: play steady quarter notes for a few bars and press "Match my average".')
     );
+    const body = h('div', { class: 'dt-body' }, h('div', { class: 'inline dt-conn' }, led, status), full);
+    let ready = false; // a MIDI input is connected
     const el = h('div', { class: 'card dt-card' }, toggle, body);
     opts.host.append(el);
 
@@ -176,8 +179,15 @@
 
     /* ---- MIDI ---- */
 
-    function setStatus(text) {
+    function setStatus(text, ok = false) {
       if (status.textContent !== text) status.textContent = text;
+      if (ok === ready) return;
+      ready = ok;
+      render();
+      if (ok && d.open) {
+        drawOnce(); // the canvas had no width while hidden
+        if (opts.running()) loop();
+      }
     }
 
     function connect() {
@@ -215,7 +225,8 @@
       const used = inputs.filter((i) => !d.input || i.id === d.input);
       setStatus(used.length
         ? `Listening to ${used.map((i) => i.name || 'MIDI input').join(', ')}`
-        : inputs.length ? 'The chosen device isn\'t connected.' : 'No MIDI devices found. Connect your e-drum module by USB — it shows up here.');
+        : inputs.length ? 'The chosen device isn\'t connected.' : 'No MIDI devices found. Connect your e-drum module by USB — the rest of this section appears when it\'s connected.',
+      inputs.length > 0);
     }
 
     function onMessage(e) {
@@ -297,6 +308,8 @@
     function render() {
       el.classList.toggle('open', d.open);
       body.hidden = !d.open;
+      full.hidden = !ready;
+      el.classList.toggle('dt-waiting', !ready);
       toggle.setAttribute('aria-expanded', String(d.open));
       gridSel.value = d.grid;
       windowSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', +b.dataset.v === d.window));

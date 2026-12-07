@@ -91,7 +91,10 @@ function settingsHelpers(page) {
     await ctx.addInitScript(() => {
       const input = { id: 'td', name: 'Fake Kit', state: 'connected', onmidimessage: null };
       window.__midi = input;
-      navigator.requestMIDIAccess = () => ((window.__midiAsked = (window.__midiAsked || 0) + 1), Promise.resolve({ inputs: new Map([['td', input]]), onstatechange: null }));
+      // Starts unplugged; __midiPlug() connects it and fires statechange like a real hot-plug.
+      const access = { inputs: new Map(), onstatechange: null };
+      window.__midiPlug = () => { access.inputs.set('td', input); access.onstatechange && access.onstatechange({ port: input }); };
+      navigator.requestMIDIAccess = () => ((window.__midiAsked = (window.__midiAsked || 0) + 1), Promise.resolve(access));
     });
     const page = await ctx.newPage();
     const { openSettings, closeSettings, inSettings } = settingsHelpers(page);
@@ -767,6 +770,10 @@ function settingsHelpers(page) {
     check(`${P} drums: collapsed by default, no MIDI request`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${window.__midiAsked || 0}`), 'true 0');
     await page.click('.dt-toggle');
     await page.waitForTimeout(150);
+    check(`${P} drums: no device → only the message shows`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${document.querySelector('.dt-full').hidden} ${/No MIDI devices found/.test(document.querySelector('.dt-status').textContent)}`), 'false true true');
+    await page.evaluate(() => window.__midiPlug());
+    await page.waitForTimeout(150);
+    check(`${P} drums: plugging a device in expands the section`, await page.evaluate(() => `${document.querySelector('.dt-full').hidden} ${document.querySelector('.dt-canvas').width > 0}`), 'false true');
     check(`${P} drums: opens and lists the device`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${FS.settings.metronome.drums.open} ${document.querySelector('.dt-status').textContent}`), 'false true Listening to Fake Kit');
     await page.selectOption('.dt-grid', '8');
     await page.click('.start-btn');
