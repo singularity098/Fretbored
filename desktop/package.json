@@ -6,7 +6,7 @@
   "homepage": "https://singularity098.github.io/fretbored/",
   "repository": "github:singularity098/fretbored",
   "author": "singularity098",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "private": true,
   "main": "main.js",
   "desktopName": "fretbored.desktop",

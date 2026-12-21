@@ -310,6 +310,7 @@
 
     setupThemeMenu();
     FS.setupSettings(ensureInit);
+    FS.setupAbout();
 
     const fromHash = location.hash.slice(1);
     FS.showTab(TABS.includes(fromHash) ? fromHash : FS.settings.tab);
