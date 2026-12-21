@@ -115,7 +115,7 @@ function fakeBridge() {
   const colors = await calls('colors');
   check('system bars get the Dark theme background', colors.length ? (colors[colors.length - 1][1] >>> 0).toString(16) : 'none', 'ff0c0f14');
   check('Android section says no folder', await page.textContent('#android-settings'), /Sync folder: none/);
-  check('Android section shows the version', await page.textContent('#android-settings'), /Fretbored for Android 9\.9\.9/);
+  check('About shows the version', await page.textContent('#about-dialog'), /Version 9\.9\.9/);
   check('Stop syncing hidden without a folder', await page.evaluate(() => [...document.querySelectorAll('#android-settings button')].find((b) => /Stop/.test(b.textContent)).hidden), true);
 
   // Theme change → new bar colour.

@@ -27,6 +27,7 @@
       h('div', { class: 'about-body' },
         h('p', { class: 'about-name' }, 'Fretbored'),
         h('p', { class: 'muted' }, 'Scales, chords, arpeggios, a fretboard trainer, a tuner and a metronome for guitar and bass.'),
+        window.fbAndroid && h('p', { class: 'muted small' }, `Version ${window.fbAndroid.version()}`),
         h('p', { class: 'muted small about-by' }, 'Free software by'),
         logo,
         h('p', { class: 'muted small' }, 'Under the ', link(`${repo}/blob/main/LICENSE`, 'MIT license'), ' · ', link(repo, 'source on GitHub')))

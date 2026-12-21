@@ -226,8 +226,7 @@
         h('p', { class: 'muted small' },
           'Settings, Trainer history and streak are also saved to settings.json.gz in this folder — the same file the Linux desktop app keeps in ~/.config/fretbored. Sync the folder between devices (Syncthing or similar); the newest save wins, and changes are picked up when the app comes back to the front.'),
         h('p', { class: 'muted small' },
-          'The metronome keeps playing with the screen off or in another app; its notification has a Stop button.'),
-        h('p', { class: 'muted small' }, `Fretbored for Android ${api.version()}`)));
+          'The metronome keeps playing with the screen off or in another app; its notification has a Stop button.')));
     backup.after(sec);
     renderFolder();
   });
