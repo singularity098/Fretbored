@@ -163,6 +163,7 @@ function fakeBridge() {
 
   // 3. Back button: closes the Settings dialog, then reports nothing to close.
   check('back closes the settings dialog', await page.evaluate(() => fbAndroidBack()), true);
+  check('About stays below the Android section', await page.evaluate(() => document.getElementById('android-settings').nextElementSibling.className), 'settings-about');
   check('dialog is closed', await page.evaluate(() => document.getElementById('settings-dialog').open), false);
   check('back with nothing open is not handled', await page.evaluate(() => fbAndroidBack()), false);
 

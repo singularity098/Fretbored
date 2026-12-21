@@ -49,7 +49,10 @@
         section('arpeggios', 'Arpeggios'),
         section('trainer', 'Trainer'),
         section('metronome', 'Metronome sound'),
-        backup)
+        backup,
+        // Not a .settings-section: the desktop and Android apps add their section after the last of those,
+        // so this stays at the very bottom.
+        h('p', { class: 'settings-about' }, h('button', { type: 'button', id: 'about-btn' }, 'About Fretbored')))
     );
     // A tap on the dimmed page closes the dialog (the dialog itself has no padding, so only the backdrop lands on it).
     dlg.addEventListener('click', (e) => {

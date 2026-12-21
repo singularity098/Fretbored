@@ -107,13 +107,6 @@ function settingsHelpers(page) {
     await page.waitForTimeout(400);
     const P = `[${name}]`;
 
-    // About, from the footer: Lunar Magma's logo is there, and it closes again.
-    await page.click('#about-btn');
-    check(`${P} about dialog: logo`, await page.getAttribute('#about-dialog[open] svg.lunar-magma', 'aria-label'), 'Lunar Magma');
-    await page.click('#about-dialog .settings-head .icon-btn');
-    check(`${P} about dialog closes`, String(await page.$eval('#about-dialog', (d) => d.open)), 'false');
-    await page.evaluate(() => window.scrollTo(0, 0));
-
     // Layout: tab order, and the fretboard is the first section wherever it appears.
     check(`${P} tab order`, await page.$$eval('[role="tab"]', (t) => t.map((x) => x.dataset.tab).join(' ')), 'scales chords arpeggios circle trainer tuner metronome');
     for (const tab of ['scales', 'chords', 'arpeggios', 'trainer']) {
@@ -208,6 +201,14 @@ function settingsHelpers(page) {
     await openSettings();
     check(`${P} settings sections`, await page.$$eval('#settings-dialog .settings-section h3', (h) => h.map((x) => x.textContent).join(' | ')), 'Guitar | Arpeggios | Trainer | Metronome sound | Backup');
     check(`${P} settings: tuning shown`, (await page.$eval('#settings-dialog select[aria-label="Tuning"]', (x) => x.selectedOptions[0].textContent)).trim(), /^Standard — /);
+    // About, from the bottom of Settings: Lunar Magma's logo is there, and closing it returns to Settings.
+    check(`${P} no links or About in the header and footer`, String(await page.$$eval('.footer a, .footer button, header a[href*="github"]', (x) => x.length)), '0');
+    check(`${P} About is last in Settings`, await page.$eval('#settings-dialog .settings-body', (b) => b.lastElementChild.textContent), 'About Fretbored');
+    await page.click('#about-btn');
+    check(`${P} about dialog: logo`, await page.getAttribute('#about-dialog[open] svg.lunar-magma', 'aria-label'), 'Lunar Magma');
+    await page.click('#about-dialog .settings-head .icon-btn');
+    check(`${P} about dialog closes`, String(await page.$eval('#about-dialog', (d) => d.open)), 'false');
+    if (shots) await page.screenshot({ path: path.join(shots, `${name}-settings-bottom.png`) });
     await closeSettings();
     check(`${P} settings closes`, String(await page.$eval('#settings-dialog', (d) => d.open)), 'false');
 

@@ -1,4 +1,4 @@
-/* Fretbored — About dialog, opened from the page's footer: what the app is, who makes it
+/* Fretbored — About dialog, opened from the bottom of the Settings dialog (setupSettings must run first): what the app is, who makes it
  * (Lunar Magma) and its licence. The logo is drawn in the theme's colours. */
 (function () {
   'use strict';
