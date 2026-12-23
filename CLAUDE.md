@@ -94,7 +94,7 @@ with user-visible changes — the owner asked for that.
   Chromium's sandbox inside an AppImage: electron-builder 26's AppRun probes `unshare -Ur true` and adds `--no-sandbox`
   only when user namespaces are blocked (Ubuntu 24.04 AppArmor) — no custom launcher needed. No GStreamer, no system
   WebKit: audio and media are Chromium's own. ~120 MB. `.github/workflows/desktop.yml` builds on Ubuntu 22.04
-  (`npm ci && npm run dist`), uploads the artifact `Fretbored-<version>-linux-x86_64`, and releases on a `v*` tag.
+  (`npm ci && npm run dist`) and uploads the artifact `Fretbored-<version>-linux-x86_64` (publishing: "Versions, builds and updates").
 - **System-Electron package** (owner, 2026-12-02, CachyOS): `npm run dist:single` → `desktop/dist/Fretbored-<version>-linux-any.run`
   (~500 KB). `make-single.js` packs the same files as electron-builder (`build.files`) plus a minimal package.json
   (`desktopName` → WM_CLASS/app id `fretbored`) into an asar with `@electron/asar` (electron-builder's dependency) and
@@ -161,9 +161,8 @@ with user-visible changes — the owner asked for that.
 - **Building:** `cd android && ./gradlew assembleRelease` (needs `ANDROID_HOME`/`local.properties` and JDK 17+) →
   `app/build/outputs/apk/release/Fretbored-<version>-android-universal.apk`. versionName = `desktop/package.json`'s
   version; versionCode = `GITHUB_RUN_NUMBER` (1 locally) so CI builds always update. Release signing from env
-  (`ANDROID_KEYSTORE_FILE` + the three secrets), else the debug key. `.github/workflows/android.yml` builds on pushes
-  touching `android/` or the web files, uploads artifact `Fretbored-<version>-android-universal`, and on `v*` tags
-  creates-or-uploads to the release (desktop.yml does the same, so either can run first). The keystore must never
+  (`ANDROID_KEYSTORE_FILE` + the three secrets), else the debug key. `desktop.yml` runs `.github/workflows/android.yml`, which uploads the artifact
+  `Fretbored-<version>-android-universal`. The keystore must never
   change, or installed apps refuse updates.
 - **Testing:** `node tests/android.browser.js` drives the page side in headless Chromium with the same serving and a
   fake bridge (sync folder, metronome hook, export, back, bar colour). The native side can't run in the cloud
@@ -372,6 +371,21 @@ xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.single.js     # syste
 - Commit messages explain why, not just what.
 - The owner tests on a phone; after UI or audio changes tell them what to check and remind them
   to hard-refresh.
+
+## Versions, builds and updates
+
+(owner, 2026-12-23) The version is in `desktop/package.json` (all platforms), the build is the
+`desktop.yml` run number (never rename the file: that restarts the count), the channel release, dev or
+local. `desktop.yml` starts every build: it calls `android.yml` (so the versionCode is the shared
+number), deploys the website, and publishes a passing main to the rolling `dev` pre-release and a
+`v<version>` tag as a release (`.github/scripts/publish-release.sh`). About reads `js/version.js`
+(empty in the repo = "Local build"), which the builds overwrite (`tools/write-version.js`; the Gradle
+`copyWeb` task). The website shows version and build, no channel; it needs Settings → Pages → Source
+"GitHub Actions". The **desktop app** checks once a day for a newer build (`desktop/update.js`, in the
+main process, so the web app still makes no network requests; off by default in local builds; choices
+in window.json): it only notifies and links, never downloads or installs. **The Android app has no
+update check** (owner: no network permission). Keep Actions artifact names (Yoink follows them). Never
+create a version tag or release without asking. Test: `node tests/update.test.js`.
 
 ## Lunar Magma, About and the license
 

@@ -10,4 +10,5 @@ fs.rmSync(out, { recursive: true, force: true });
 for (const name of ['index.html', 'css', 'js', 'assets']) {
   fs.cpSync(path.join(repo, name), path.join(out, name), { recursive: true });
 }
+require('../tools/write-version.js')(out);
 console.log('Web files copied to', path.relative(process.cwd(), out) || '.');

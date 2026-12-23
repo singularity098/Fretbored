@@ -10,6 +10,16 @@ def copyWeb = tasks.register('copyWeb', Sync) {
         include 'index.html', 'css/**', 'js/**', 'assets/**'
     }
     into webOut.map { it.dir('web') }
+    // Which build this is, for About (as tools/write-version.js writes it).
+    def version = new groovy.json.JsonSlurper().parse(rootProject.file('../desktop/package.json')).version
+    def build = (System.getenv('APP_BUILD') ?: '0') as int
+    def channel = System.getenv('APP_CHANNEL') ?: ''
+    inputs.property('build', "$version $build $channel".toString())
+    def versionFile = webOut.map { it.file('web/js/version.js') }
+    doLast {
+        versionFile.get().asFile.text =
+                "window.FS_BUILD = ${groovy.json.JsonOutput.toJson([version: version, build: build, channel: channel])};\n"
+    }
 }
 
 android {

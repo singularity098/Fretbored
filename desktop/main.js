@@ -8,11 +8,12 @@
 // system browser and lets the tuner use the microphone. preload.js adds the page-side parts.
 'use strict';
 
-const { app, BaseWindow, WebContentsView, dialog, ipcMain, shell, screen, session } = require('electron');
+const { app, BaseWindow, WebContentsView, dialog, ipcMain, net, shell, screen, session } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
+const updateCheck = require('./update.js');
 
 // The system-Electron package (make-single.js) runs on whatever Electron the computer has;
 // contextBridge.executeInMainWorld (preload.js) needs 35.
@@ -101,13 +102,14 @@ function loadLocal() {
     wayland: v.wayland !== false, // native Wayland by default; off = through XWayland
     fps: v.fps === true,
     colors: v.colors && typeof v.colors === 'object' ? v.colors : null,
+    update: v.update && typeof v.update === 'object' ? v.update : {},
   };
 }
 const local = loadLocal();
 
 function saveLocal() {
   const g = local.geometry;
-  const out = { zoom: local.zoom, wayland: local.wayland, fps: local.fps };
+  const out = { zoom: local.zoom, wayland: local.wayland, fps: local.fps, update: local.update };
   if (g) {
     Object.assign(out, { width: g.width, height: g.height, maximized: g.maximized });
     if (g.x != null && g.y != null) Object.assign(out, { x: g.x, y: g.y });
@@ -416,6 +418,31 @@ ipcMain.on('fb:option', (e, key, on) => {
   saveLocal();
 });
 
+// The update check (update.js): the web app itself makes no network requests.
+let updates = null;
+function startUpdates() {
+  let text = '';
+  try {
+    text = fs.readFileSync(path.join(path.dirname(webRoot()), 'js', 'version.js'), 'utf8');
+  } catch (e) {
+    /* a local build */
+  }
+  updates = updateCheck.create({
+    state: local.update,
+    own: updateCheck.parseBuild(text),
+    version: app.getVersion(),
+    fetch: (url, options) => net.fetch(url, options),
+    save: saveLocal,
+    changed: () => pageView && pageView.webContents.send('fb:update', updates.shown()),
+  });
+  updates.check();
+  setInterval(() => updates.check(), 60 * 60 * 1000);
+}
+ipcMain.handle('fb:update', (e) => (fromPage(e) && updates ? updates.shown() : null));
+ipcMain.on('fb:update-set', (e, key, on) => fromPage(e) && updates && updates.set(key, on));
+ipcMain.on('fb:update-dismiss', (e) => fromPage(e) && updates && updates.dismiss());
+ipcMain.on('fb:update-open', (e) => fromPage(e) && updates && shell.openExternal(updates.page()));
+
 ipcMain.on('fb:closed-ok', (e) => fromPage(e) && finishClose());
 
 ipcMain.on('fb:window', (e, action) => {
@@ -462,6 +489,7 @@ app.whenReady().then(() => {
   });
   ses.setPermissionCheckHandler((wc, permission) => permission === 'media' || midi(permission));
   createWindow();
+  startUpdates();
 });
 
 app.on('window-all-closed', () => app.quit());

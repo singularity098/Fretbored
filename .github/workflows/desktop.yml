@@ -3,11 +3,13 @@
 #   Fretbored-<version>-linux-any.run          one file run by the system's Electron (< 1 MB)
 # Desktop packages are named <App>-<version>-<platform>-<architecture>.<ext> ("any": the .run is a
 # script plus the app archive, the same on every architecture). The version comes from desktop/package.json.
-# Runs when the desktop wrapper or the web app changes on main, or by hand (Actions → Desktop app →
-# Run workflow). Each package is its own artifact (its own zip) in the run's "Artifacts", so either
-# can be downloaded alone; inside its zip the .run is simply named `fretbored` (owner: the zip's name
-# already carries the version), while releases keep the versioned name for tools that match by name. Pushing a tag like v1.2.0 also attaches both files to a GitHub release.
-# The web app on GitHub Pages is not affected.
+# This workflow starts every build: it also runs android.yml, deploys the website, and publishes, so
+# that all platforms share one build number (its run number: never rename this file). It runs when an
+# app or the web app changes on main, on a v* tag, or by hand (Actions → Desktop app → Run workflow).
+# Each package is its own artifact (its own zip) in the run's "Artifacts", so either can be downloaded
+# alone; inside its zip the .run is simply named `fretbored` (owner: the zip's name already carries the
+# version), while releases keep the versioned name for tools that match by name.
+# A passing main replaces the files of the rolling "dev" pre-release; a v* tag becomes a release.
 name: Desktop app
 
 on:
@@ -15,12 +17,20 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['desktop/**', 'index.html', 'css/**', 'js/**', 'assets/**', '.github/workflows/desktop.yml']
+    paths: ['desktop/**', 'android/**', 'index.html', 'manifest.webmanifest', 'sw.js', 'css/**', 'js/**', 'assets/**', 'tools/write-version.js', '.github/workflows/desktop.yml', '.github/workflows/android.yml', '.github/scripts/**']
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  APP_BUILD: ${{ github.run_number }}
+  APP_CHANNEL: ${{ github.ref_type == 'tag' && 'release' || 'dev' }}
 
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+
   linux:
     runs-on: ubuntu-22.04
     steps:
@@ -60,11 +70,63 @@ jobs:
         with:
           name: ${{ env.SINGLE }}
           path: out-single/fretbored
-      - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
+
+  # It only publishes what was built above (.github/scripts/publish-release.sh).
+  publish:
+    needs: [linux, android]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        # The Android workflow may create the release first; whichever runs second just uploads.
+          GH_REPO: ${{ github.repository }}
+          APP_NAME: Fretbored
         run: |
-          gh release create "$GITHUB_REF_NAME" --title "Fretbored $GITHUB_REF_NAME" --generate-notes || true
-          gh release upload "$GITHUB_REF_NAME" out/* --clobber
+          APP_VERSION="$(node -p "require('./desktop/package.json').version")"
+          export APP_VERSION
+          mkdir dist
+          cp artifacts/*/*.AppImage artifacts/*/*.apk dist/
+          cp "artifacts/Fretbored-${APP_VERSION}-linux-any/fretbored" "dist/Fretbored-${APP_VERSION}-linux-any.run"
+          .github/scripts/publish-release.sh \
+            "Linux (AppImage, x86_64)=dist/*.AppImage" \
+            "Linux (needs the system's Electron)=dist/*.run" \
+            "Android=dist/*.apk"
+
+  # The website, with its build number. Needs Settings → Pages → Source: "GitHub Actions".
+  pages:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the site
+        env:
+          APP_CHANNEL: ''
+        run: |
+          mkdir site
+          cp -r index.html manifest.webmanifest sw.js css js assets LICENSE site/
+          node tools/write-version.js site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deploy

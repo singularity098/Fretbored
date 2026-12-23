@@ -28,6 +28,7 @@
       "preload.js",
       "titlebar-preload.js",
       "titlebar.html",
+      "update.js",
       "web/**/*"
     ],
     "electronLanguages": [

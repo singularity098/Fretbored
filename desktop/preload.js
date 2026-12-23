@@ -19,6 +19,11 @@ contextBridge.exposeInMainWorld('fbDesktop', {
   renderInfo: () => ipcRenderer.invoke('fb:render-info'),
   onSettingsChanged: (cb) => ipcRenderer.on('fb:settings-changed', (e, text) => cb(text)),
   onClose: (cb) => ipcRenderer.on('fb:close', () => cb()),
+  update: () => ipcRenderer.invoke('fb:update'),
+  updateSet: (key, on) => ipcRenderer.send('fb:update-set', key, !!on),
+  updateDismiss: () => ipcRenderer.send('fb:update-dismiss'),
+  updateOpen: () => ipcRenderer.send('fb:update-open'),
+  onUpdate: (cb) => ipcRenderer.on('fb:update', (e, shown) => cb(shown)),
 });
 
 function pageMain(D) {
@@ -173,12 +178,52 @@ function pageMain(D) {
       #fb-fps .fps-big { font-size: 20px; font-weight: 700; color: #7ee787; }
       #fb-fps.fps-low .fps-big { color: #ffb86b; }
       #fb-fps canvas { display: block; width: 240px; height: 48px; margin: 4px 0; background: rgba(255,255,255,.04); }
-      #fb-fps .fps-text { white-space: pre-wrap; word-break: break-word; }`;
+      #fb-fps .fps-text { white-space: pre-wrap; word-break: break-word; }
+      #fb-update { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2147483646;
+        display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 12px;
+        background: var(--surface-2, #222); color: var(--text, #eee); border: 1px solid var(--border, #444);
+        box-shadow: 0 6px 24px rgba(0,0,0,.5); white-space: nowrap; max-width: calc(100vw - 24px); }
+      #fb-update[hidden] { display: none; }`;
     document.head.appendChild(css);
     sendColors();
     // The theme is the data-theme attribute on <html> (app.js).
     new MutationObserver(sendColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     if (fpsOn) startFps();
+    api.onUpdate(showUpdate);
+    api.update().then(showUpdate).catch(() => {});
+  }
+
+  /* ---------------------------------------------------------------- Update notice and switches */
+
+  let updateState = null;
+  let updateSwitches = null; // [check, dev] once the settings section exists
+  function showUpdate(state) {
+    if (!state) return;
+    updateState = state;
+    if (updateSwitches) {
+      updateSwitches[0].checked = state.check;
+      updateSwitches[1].checked = state.dev;
+    }
+    let bar = document.getElementById('fb-update');
+    if (!bar) {
+      if (!state.notice) return;
+      bar = document.createElement('div');
+      bar.id = 'fb-update';
+      bar.setAttribute('role', 'status');
+      const text = document.createElement('span');
+      const button = (label, act) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn';
+        b.textContent = label;
+        b.addEventListener('click', act);
+        return b;
+      };
+      bar.append(text, button('Open', () => api.updateOpen()), button('Dismiss', () => api.updateDismiss()));
+      document.body.appendChild(bar);
+    }
+    bar.firstChild.textContent = state.notice;
+    bar.hidden = !state.notice;
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();
@@ -217,6 +262,13 @@ function pageMain(D) {
     sec.className = 'settings-section';
     sec.id = 'desktop-settings';
     sec.innerHTML = '<h3 class="section-title">Desktop app</h3>';
+    const [checkRow, checkNote, checkBox] = sw('Check for updates', updateState && updateState.check,
+      (on) => api.updateSet('check', on),
+      'Once a day; a notice when there is a newer build. Nothing is sent or downloaded.');
+    const [devRow, devNote, devBox] = sw('Include development builds', updateState && updateState.dev,
+      (on) => api.updateSet('dev', on), 'Every new build of the newest code: less tested.');
+    sec.append(checkRow, checkNote, devRow, devNote);
+    updateSwitches = [checkBox, devBox];
     if (D.waylandAvailable) {
       const [l, n] = sw('Native Wayland', D.wayland, (on) => {
         api.option('wayland', on);

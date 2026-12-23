@@ -18,6 +18,18 @@ Guitar and bass practice in the browser: scales, chords, arpeggios, circle of fi
 - **Settings** (⚙ at the top): the guitar settings, arpeggio direction and speed, the Trainer's game, frets, quiz strings and options, the metronome's click sound, volumes and visual sync — and backup: export everything (settings, custom tunings, Trainer history and streak) to a file and import it on another device.
 - On phones, swipe the page left or right to move between tabs — the page follows your finger.
 
+## Downloads
+
+No GitHub account needed:
+
+- [Latest release](https://github.com/singularity098/fretbored/releases/latest)
+- [Development build](https://github.com/singularity098/fretbored/releases/tag/dev): the newest code, less tested
+
+Once a day the desktop app looks whether there's a newer build and shows a notice that opens its
+release page; turn that off or pick development builds in Settings → Desktop app. It never downloads
+or installs anything. The Android app has no network access, so it doesn't check: look at the pages
+above. The website is always the newest.
+
 ## Screenshots
 
 | Chords | Arpeggios |

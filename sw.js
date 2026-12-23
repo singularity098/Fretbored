@@ -30,6 +30,7 @@ const FILES = [
   'js/pitch.js',
   'js/tuner.js',
   'js/settings.js',
+  'js/version.js',
   'js/about.js',
   'js/app.js',
   'assets/icon.svg',
