@@ -440,6 +440,7 @@ function startUpdates() {
 }
 ipcMain.handle('fb:update', (e) => (fromPage(e) && updates ? updates.shown() : null));
 ipcMain.on('fb:update-set', (e, key, on) => fromPage(e) && updates && updates.set(key, on));
+ipcMain.on('fb:update-check', (e) => fromPage(e) && updates && updates.checkNow());
 ipcMain.on('fb:update-dismiss', (e) => fromPage(e) && updates && updates.dismiss());
 ipcMain.on('fb:update-open', (e) => fromPage(e) && updates && shell.openExternal(updates.page()));
 

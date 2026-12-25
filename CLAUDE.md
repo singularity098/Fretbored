@@ -387,6 +387,10 @@ in window.json): it only notifies and links, never downloads or installs. **The 
 update check** (owner: no network permission). Keep Actions artifact names (Yoink follows them). Never
 create a version tag or release without asking. Test: `node tests/update.test.js`.
 
+(owner, 2026-12-25) Everything about the update check (on/off, Releases/Dev builds, Check Now
+with its answer, Get it) is in the About dialog, not in the settings, in every one of the owner's
+desktop apps. Check Now checks at once, whatever the daily limit and the on/off say.
+
 ## Lunar Magma, About and the license
 
 - Lunar Magma is the name the owner publishes this software under (owner, 2026-12-21). The About dialog (`js/about.js`, `FS.setupAbout()`; the About link at the bottom of Settings) shows its logo, coloured from the theme by CSS. The desktop and Android apps get it from the web files. The README uses `docs/lunar-magma/`.

@@ -52,6 +52,24 @@ const answer = (json) => async () => ({ ok: true, json: async () => json });
   assert.strictEqual(dev.shown().notice, '');
   await dev.set('dev', false);
   assert.match(urls[urls.length - 1], /latest\/download\/build\.json$/);
+  // Check Now asks whatever the day's limit and the on/off say, and says how it went.
+  let reply = { version: '1.0.0', build: 40 };
+  const off = create({
+    state: { check: false }, own: { version: '1.0.0', build: 30, channel: 'dev' }, version: '1.0.0',
+    fetch: async () => { if (!reply) throw new Error('offline'); return answer(reply)(); },
+    save() {}, changed() {},
+  });
+  assert.strictEqual(off.shown().status, 'Only when you ask');
+  const running = off.checkNow();
+  assert.strictEqual(off.shown().status, 'Checking…');
+  await running;
+  assert.deepStrictEqual([off.shown().status, off.shown().newer], ['Build 40 is out', true]);
+  reply = { version: '1.0.0', build: 30 };
+  await off.checkNow();
+  assert.deepStrictEqual([off.shown().status, off.shown().newer], ['You have the latest build', false]);
+  reply = null;
+  await off.checkNow();
+  assert.strictEqual(off.shown().status, 'No answer, or no build there yet');
   console.log('update check: ok');
 })().catch((e) => {
   console.error(e);

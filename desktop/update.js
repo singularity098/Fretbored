@@ -40,6 +40,9 @@ function create({ state, own, version, fetch, save, changed, now = Date.now }) {
   const channel = () =>
     state.channel === 'dev' || state.channel === 'release' ? state.channel : own.channel === 'dev' ? 'dev' : 'release';
 
+  // Check Now: the channel it was for, and 'checking', 'failed' or 'done'.
+  let asked = null;
+
   function latest() {
     const l = (state.latest || {})[channel()];
     return l && typeof l.version === 'string' && Number.isInteger(l.build) ? l : null;
@@ -51,7 +54,36 @@ function create({ state, own, version, fetch, save, changed, now = Date.now }) {
       enabled() && l && newer(l, own, version) && l.build !== state.dismissed
         ? `Fretbored ${l.version} build ${l.build} is out`
         : '';
-    return { check: enabled(), dev: channel() === 'dev', notice };
+    return { check: enabled(), dev: channel() === 'dev', notice, ...status(l) };
+  }
+
+  // What's beside Check Now, and whether there's a later build to open (a dismissed one too).
+  function status(l) {
+    const mine = asked && asked.channel === channel() ? asked.state : null;
+    if (mine === 'checking') return { status: 'Checking…', newer: false };
+    if (mine === 'failed') return { status: 'No answer, or no build there yet', newer: false };
+    if (l && newer(l, own, version)) return { status: `Build ${l.build} is out`, newer: true };
+    let line = enabled() ? 'Also once a day by itself' : 'Only when you ask';
+    if (mine === 'done' && l) line = own.build ? 'You have the latest build' : `The latest is build ${l.build}`;
+    return { status: line, newer: false };
+  }
+
+  // Asks GitHub what a channel has; false without an answer.
+  async function request(c) {
+    state.at = { ...state.at, [c]: now() }; // a failed try waits a day too
+    save();
+    try {
+      const res = await fetch(urls[c].json, { signal: AbortSignal.timeout(10000), credentials: 'omit' });
+      if (!res.ok) return false;
+      const j = await res.json();
+      if (typeof j.version !== 'string' || !/^[\d.]{1,32}$/.test(j.version) || !Number.isInteger(j.build)) return false;
+      state.latest = { ...state.latest, [c]: { version: j.version, build: j.build } };
+      save();
+      changed();
+      return true;
+    } catch (e) {
+      return false; // offline, or no release yet
+    }
   }
 
   async function check() {
@@ -59,29 +91,31 @@ function create({ state, own, version, fetch, save, changed, now = Date.now }) {
     const c = channel();
     const last = (state.at || {})[c];
     if (last && now() - last >= 0 && now() - last < DAY) return;
-    state.at = { ...state.at, [c]: now() }; // a failed try waits a day too
-    save();
-    try {
-      const res = await fetch(urls[c].json, { signal: AbortSignal.timeout(10000), credentials: 'omit' });
-      if (!res.ok) return;
-      const j = await res.json();
-      if (typeof j.version !== 'string' || !/^[\d.]{1,32}$/.test(j.version) || !Number.isInteger(j.build)) return;
-      state.latest = { ...state.latest, [c]: { version: j.version, build: j.build } };
-      save();
-      changed();
-    } catch (e) {
-      /* offline, or no release yet: say nothing */
-    }
+    await request(c);
+  }
+
+  // Asks at once, however lately it was done and with the daily check off too.
+  async function checkNow() {
+    const c = channel();
+    if (asked && asked.channel === c && asked.state === 'checking') return;
+    asked = { channel: c, state: 'checking' };
+    changed();
+    const ok = await request(c);
+    if (asked.channel === c) asked = { channel: c, state: ok ? 'done' : 'failed' };
+    changed();
   }
 
   return {
     shown,
     check,
+    checkNow,
     page: () => urls[channel()].page,
     set(key, on) {
       if (key === 'check') state.check = !!on;
-      else if (key === 'dev') state.channel = on ? 'dev' : 'release';
-      else return;
+      else if (key === 'dev') {
+        state.channel = on ? 'dev' : 'release';
+        asked = null;
+      } else return;
       save();
       changed();
       return check();

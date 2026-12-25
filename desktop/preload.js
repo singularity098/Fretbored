@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('fbDesktop', {
   onClose: (cb) => ipcRenderer.on('fb:close', () => cb()),
   update: () => ipcRenderer.invoke('fb:update'),
   updateSet: (key, on) => ipcRenderer.send('fb:update-set', key, !!on),
+  updateCheck: () => ipcRenderer.send('fb:update-check'),
   updateDismiss: () => ipcRenderer.send('fb:update-dismiss'),
   updateOpen: () => ipcRenderer.send('fb:update-open'),
   onUpdate: (cb) => ipcRenderer.on('fb:update', (e, shown) => cb(shown)),
@@ -179,6 +180,8 @@ function pageMain(D) {
       #fb-fps.fps-low .fps-big { color: #ffb86b; }
       #fb-fps canvas { display: block; width: 240px; height: 48px; margin: 4px 0; background: rgba(255,255,255,.04); }
       #fb-fps .fps-text { white-space: pre-wrap; word-break: break-word; }
+      .fb-check { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+      .fb-check [hidden] { display: none; }
       #fb-update { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2147483646;
         display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 12px;
         background: var(--surface-2, #222); color: var(--text, #eee); border: 1px solid var(--border, #444);
@@ -196,14 +199,50 @@ function pageMain(D) {
   /* ---------------------------------------------------------------- Update notice and switches */
 
   let updateState = null;
-  let updateSwitches = null; // [check, dev] once the settings section exists
+  let updateControls = null; // [check, releases, dev, status, Get it] once the About dialog has them
+  function button(label, act) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn';
+    b.textContent = label;
+    b.addEventListener('click', act);
+    return b;
+  }
+  function paintUpdate() {
+    const [check, releases, dev, status, get] = updateControls;
+    check.textContent = updateState.check ? 'Update check: on' : 'Update check: off';
+    releases.classList.toggle('primary', !updateState.dev);
+    releases.setAttribute('aria-pressed', String(!updateState.dev));
+    dev.classList.toggle('primary', updateState.dev);
+    dev.setAttribute('aria-pressed', String(updateState.dev));
+    status.textContent = updateState.status;
+    get.hidden = !updateState.newer;
+  }
+  // The update check, in the About dialog: on or off, which builds, and Check Now with its answer.
+  function addUpdateControls() {
+    const body = document.querySelector('#about-dialog .about-body');
+    if (!body || updateControls) return;
+    const check = button('', () => api.updateSet('check', !updateState.check));
+    const releases = button('Releases', () => api.updateSet('dev', false));
+    const dev = button('Dev builds', () => api.updateSet('dev', true));
+    const status = document.createElement('p');
+    status.className = 'muted small';
+    status.setAttribute('role', 'status');
+    const get = button('Get it', () => api.updateOpen());
+    const row = (...children) => {
+      const d = document.createElement('div');
+      d.className = 'fb-check';
+      d.append(...children);
+      return d;
+    };
+    body.append(row(check, releases, dev), status, row(button('Check Now', () => api.updateCheck()), get));
+    updateControls = [check, releases, dev, status, get];
+    if (updateState) paintUpdate();
+  }
   function showUpdate(state) {
     if (!state) return;
     updateState = state;
-    if (updateSwitches) {
-      updateSwitches[0].checked = state.check;
-      updateSwitches[1].checked = state.dev;
-    }
+    if (updateControls) paintUpdate();
     let bar = document.getElementById('fb-update');
     if (!bar) {
       if (!state.notice) return;
@@ -211,14 +250,6 @@ function pageMain(D) {
       bar.id = 'fb-update';
       bar.setAttribute('role', 'status');
       const text = document.createElement('span');
-      const button = (label, act) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'btn';
-        b.textContent = label;
-        b.addEventListener('click', act);
-        return b;
-      };
       bar.append(text, button('Open', () => api.updateOpen()), button('Dismiss', () => api.updateDismiss()));
       document.body.appendChild(bar);
     }
@@ -234,6 +265,7 @@ function pageMain(D) {
     api.pageReady(); // a native-Wayland launch works (see the crash guard in main.js)
     if (D.waylandFailed && window.FS && FS.toast) FS.toast('Native Wayland didn’t start last time — back to X11.');
 
+    addUpdateControls();
     const sections = document.querySelectorAll('#settings-dialog .settings-section');
     const backup = sections[sections.length - 1];
     if (!backup) return;
@@ -262,13 +294,6 @@ function pageMain(D) {
     sec.className = 'settings-section';
     sec.id = 'desktop-settings';
     sec.innerHTML = '<h3 class="section-title">Desktop app</h3>';
-    const [checkRow, checkNote, checkBox] = sw('Check for updates', updateState && updateState.check,
-      (on) => api.updateSet('check', on),
-      'Once a day; a notice when there is a newer build. Nothing is sent or downloaded.');
-    const [devRow, devNote, devBox] = sw('Include development builds', updateState && updateState.dev,
-      (on) => api.updateSet('dev', on), 'Every new build of the newest code: less tested.');
-    sec.append(checkRow, checkNote, devRow, devNote);
-    updateSwitches = [checkBox, devBox];
     if (D.waylandAvailable) {
       const [l, n] = sw('Native Wayland', D.wayland, (on) => {
         api.option('wayland', on);
