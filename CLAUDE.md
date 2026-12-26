@@ -151,7 +151,7 @@ with user-visible changes — the owner asked for that.
   persisted permission). `settings.json.gz` there = the desktop app's file (Backup-export layout, gzip). Page side
   mirrors desktop `preload.js`: `setItem` of `fretbored:v1` is wrapped → `settingsWrite`; at launch the file wins once
   per run (`sessionStorage['fb-file-loaded']`); `onResume` compares the file's last-modified and hands a changed file
-  over (`fbAndroidSettingsChanged`; ignored while the metronome plays so it isn't cut off; reload with `frozen` set).
+  over (`fbAndroidSettingsChanged`; while the metronome plays the change is kept in `waiting`, file writes pause, and it is loaded when the metronome stops — the native side hands a change over only once; reload with `frozen` set).
   Choosing a folder that already holds different settings asks (confirm): OK loads them, Cancel overwrites them. No
   folder = localStorage only. SAF writes use mode `"wt"` (not atomic — a provider has no rename-over).
 - Also: `<input type=file>` → `onShowFileChooser` (`*/*`, phones mislabel .json); Backup export's blob download is
@@ -294,6 +294,12 @@ Adding a style: `STYLES` + `stylePreview` case + CSS block + the smoke test's st
   WAVs the app used to embed (zero residual); Digital replaced its WAV with NAMsayin's band-limited square.
   Change a sound in both projects, or they drift apart. Gains (`LEVEL_GAIN`, subdivisions × 0.75) match too.
 - `latencyHint: 'playback'` on the AudioContext.
+- Async starts (metronome `start()`, tuner `openMic()`): guard with a `starting` flag, never await the wake
+  lock (Stop may come first, and the code after it would then run on a stopped metronome — it left the Android
+  service on), and check after the await that the tab is still shown. Browsers drop a wake lock when the page is
+  hidden: `holdScreen()` asks again on return.
+- Document-level key handlers (metronome, trainer) must skip keys already used (`e.defaultPrevented`: tab arrows,
+  theme menu) and stay quiet while a `dialog[open]` covers the page.
 - Visual sync (`metronome.syncMs`, −100…+300 ms): `draw()` uses `audibleNow() - syncMs`, so only the
   visuals shift. The earliest setting is bounded by `LOOKAHEAD` — beats must already be queued to be
   drawn early. The smoke test measures the light-vs-audio lag at 0 and +200 ms.
@@ -330,13 +336,14 @@ Adding a style: `STYLES` + `stylePreview` case + CSS block + the smoke test's st
 node tests/theory.test.js      # spelling, matching, voicings
 node tests/pitch.test.js       # tuner pitch-detector accuracy
 node tests/smoke.browser.js [screenshot-dir]   # headless Chromium, desktop + phone, every tab
+node tests/regressions.browser.js              # one case per fixed bug, each on its own page, in parallel
 node tests/pwa.browser.js      # installable app: installability, precache list, offline, updates
 node tests/android.browser.js  # Android app, page side (fake native bridge)
 xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.electron.js   # desktop app (needs desktop/ npm ci)
 xvfb-run -a -s "-screen 0 1600x1000x24" node tests/desktop.single.js     # system-Electron .run package (same)
 ```
 
-- Run all five before pushing; also `node --check js/*.js sw.js`. Run the desktop tests too when `desktop/` changed, and `./gradlew assembleRelease lintRelease` in `android/` when it changed.
+- Run all six before pushing (they don't depend on each other, so they can run at the same time); also `node --check js/*.js sw.js`. Run the desktop tests too when `desktop/` changed, and `./gradlew assembleRelease lintRelease` in `android/` when it changed.
 - The PWA test needs a non-incognito profile (`launchPersistentContext`) — Chrome reports
   `in-incognito` and never allows installs in Playwright's default context.
 - The smoke test drives the app from `file://`, fakes the microphone with a generated A2 tone

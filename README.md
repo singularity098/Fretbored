@@ -176,6 +176,7 @@ Live site: **https://singularity098.github.io/fretbored/**
 - `node tests/theory.test.js` — tests for spelling, scale/chord matching and voicing generation.
 - `node tests/pitch.test.js` — pitch detector accuracy tests.
 - `node tests/smoke.browser.js` — headless-Chromium smoke test of every tab (desktop + phone); needs Playwright.
+- `node tests/regressions.browser.js` — one check per bug fixed earlier (races, keyboard, imports, key names); needs Playwright.
 - `node tests/pwa.browser.js` — installable-app test (installability, offline, updates) over a local server.
 - `node tests/android.browser.js` — the Android app's page side in headless Chromium, with a fake native bridge.
 - `node tools/screenshots.js [tab ...]` — re-captures the README screenshots in `docs/screenshots/` (default settings, desktop + phone).

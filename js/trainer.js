@@ -673,7 +673,9 @@
       // Last 7 days: bar height = questions answered; accuracy written underneath.
       const days = [];
       for (let i = 6; i >= 0; i--) {
-        const d = new Date(Date.now() - i * 864e5);
+        const d = new Date();
+        d.setHours(12, 0, 0, 0); // noon: a 23- or 25-hour day doesn't skip or repeat a date
+        d.setDate(d.getDate() - i);
         const rec = S.days[dayKey(d)] || [0, 0];
         days.push({ d, asked: rec[0], correct: rec[1], ms: avgMs(rec) });
       }
@@ -733,6 +735,7 @@
     // Keyboard (name mode): letters answer naturals, Shift+letter the sharp.
     document.addEventListener('keydown', (e) => {
       if (FS.settings.tab !== 'trainer' || st.mode !== 'name' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector('dialog[open]')) return; // the question is behind Settings
       const tag = (e.target.tagName || '').toLowerCase();
       if (['input', 'select', 'textarea'].includes(tag)) return;
       const i = 'CDEFGAB'.indexOf(e.key.toUpperCase());

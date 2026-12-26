@@ -262,9 +262,10 @@
         }, (when - ctx.currentTime) * 1000));
       });
       timers.push(setTimeout(stopPlaying, (seq.length * step + 0.8) * 1000));
-      playing = { timers, notes };
+      playing = { timers, notes, key: seqKey(seq) };
     }
 
+    const seqKey = (seq) => seq.map((x) => `${x.s}:${x.f}`).join(' ');
     function stopPlaying() {
       if (!playing) return;
       playing.timers.forEach(clearTimeout);
@@ -302,6 +303,8 @@
       const sp = spelled();
       const all = getShapes();
       const shape = currentShape();
+      // Another shape, root or direction: the arpeggio still playing no longer matches the board and tab.
+      if (playing && playing.key !== seqKey(sequence(shape))) stopPlaying();
       renderControls();
 
       posPills.innerHTML = '';
@@ -411,6 +414,7 @@
       const svgW = Math.min(width, left + 16 + Math.min(perRow, seq.length) * colW);
       const parts = [`<svg class="tab" width="${svgW}" height="${rows.length * rowH}" viewBox="0 0 ${svgW} ${rows.length * rowH}">`];
       const sp = spelled();
+      const noteName = (pc) => t.pretty((!unknown && sp.nameOf[pc]) || t.pcLabel(pc).split('/')[0]);
       rows.forEach((row, r) => {
         const y0 = r * rowH + 14;
         const x1 = left + row.length * colW + 10;
@@ -428,14 +432,14 @@
           const y = y0 + (n - 1 - x.s) * lineGap;
           const txt = String(x.f);
           const w = txt.length * 9 + 8;
-          const root = x.iv === 0 ? ' root' : '';
+          const root = x.iv === 0 && !unknown ? ' root' : '';
           parts.push(`<g class="tab-note${root}" data-i="${idx}"><rect x="${cx - w / 2}" y="${y - 9}" width="${w}" height="18" rx="4"/><text x="${cx}" y="${y}">${txt}</text></g>`);
         });
       });
       parts.push('</svg>');
       tabHost.innerHTML = parts.join('');
       tabHost.setAttribute('aria-label', `Tablature, ${st.order === 'updown' ? 'up and down' : st.order === 'down' ? 'descending' : 'ascending'}: ` + seq.map((x) => `string ${n - x.s} fret ${x.f}`).join(', '));
-      tabHost.title = `Notes: ${seq.map((x) => t.pretty(sp.nameOf[t.mod12(x.midi)])).join(' ')}`;
+      tabHost.title = `Notes: ${seq.map((x) => noteName(t.mod12(x.midi))).join(' ')}`;
     }
 
     function highlightTab(i) {
@@ -468,7 +472,8 @@
       }
       render();
     });
-    if (st.custom) identify();
+    // Name a saved custom shape, keeping the saved name while it fits (C6 may have been read as Am7).
+    if (st.custom && !t.identifyChord(customMask(), lowestPc()).some((x) => x.root === st.root && x.chord.id === st.chordId)) identify();
     FS.on('tab', (tab) => {
       if (tab !== 'arpeggios') stopPlaying();
     });

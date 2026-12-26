@@ -173,6 +173,7 @@
     function resetReading() {
       eng.hist = [];
       eng.target = null;
+      if (eng.running) renderIdle(); // clear the old reading until the next note
     }
 
     function analysisSize() {
@@ -183,7 +184,18 @@
 
     /* ---------------------------------------------------------------- Microphone */
 
+    let starting = false; // the permission question is open: a second tap must not open a second microphone
     async function start() {
+      if (eng.running || starting) return;
+      starting = true;
+      try {
+        await openMic();
+      } finally {
+        starting = false;
+      }
+    }
+
+    async function openMic() {
       micMsg.textContent = '';
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         micMsg.textContent = 'This browser can’t access the microphone here. The tuner needs a secure page (https).';
@@ -211,6 +223,12 @@
       }
       const ctx = FS.audio.ctx();
       if (ctx.state !== 'running') await ctx.resume();
+      if (FS.settings.tab !== 'tuner') {
+        // The tab was left while the browser was still asking: don't keep listening.
+        eng.stream.getTracks().forEach((tr) => tr.stop());
+        eng.stream = null;
+        return;
+      }
       eng.source = ctx.createMediaStreamSource(eng.stream);
       eng.analyser = ctx.createAnalyser();
       configureAnalyser();
@@ -218,14 +236,17 @@
       eng.running = true;
       resetReading();
       eng.lastFrame = performance.now();
-      try {
-        if (navigator.wakeLock) eng.wake = await navigator.wakeLock.request('screen');
-      } catch (e) {
-        eng.wake = null;
-      }
       renderControls();
       listMics();
       eng.raf = requestAnimationFrame(frame);
+      if (navigator.wakeLock) {
+        // Not awaited: the tuner may be stopped first, and then the lock is given straight back.
+        const stream = eng.stream;
+        navigator.wakeLock.request('screen').then((lock) => {
+          if (eng.stream === stream) eng.wake = lock;
+          else lock.release().catch(() => {});
+        }).catch(() => {});
+      }
     }
 
     function configureAnalyser() {

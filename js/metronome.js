@@ -165,11 +165,41 @@
     document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && usageFlush());
     window.addEventListener('pagehide', usageFlush);
 
+    // Keep the screen on while playing. The browser drops the lock whenever the page is hidden, so
+    // it is asked for again on return; one that arrives after Stop is given straight back.
+    let askingWake = false;
+    async function holdScreen() {
+      if (!navigator.wakeLock || askingWake) return;
+      askingWake = true;
+      let lock = null;
+      try {
+        lock = await navigator.wakeLock.request('screen');
+      } catch (e) {
+        /* refused (battery saver, page hidden): the screen may turn off */
+      }
+      askingWake = false;
+      if (!lock) return;
+      releaseScreen();
+      if (eng.running) eng.wake = lock;
+      else lock.release().catch(() => {});
+    }
+    function releaseScreen() {
+      if (eng.wake) eng.wake.release().catch(() => {});
+      eng.wake = null;
+    }
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && eng.running && holdScreen());
+
+    let starting = false; // waiting for the audio: a second Start must not begin a second click track
     async function start() {
-      if (eng.running) return;
+      if (eng.running || starting) return;
+      starting = true;
       const ctx = FS.audio.ctx();
-      await FS.audio.loadSamples();
-      if (ctx.state !== 'running') await ctx.resume();
+      try {
+        await FS.audio.loadSamples();
+        if (ctx.state !== 'running') await ctx.resume();
+      } finally {
+        starting = false;
+      }
       fixLevels();
       eng.running = true;
       eng.beat = 0;
@@ -187,11 +217,7 @@
       schedule();
       startTicker();
       requestAnimationFrame(draw);
-      try {
-        if (navigator.wakeLock) eng.wake = await navigator.wakeLock.request('screen');
-      } catch (e) {
-        eng.wake = null;
-      }
+      holdScreen(); // not awaited: Stop may come first, and what follows must not run after it
       usageStart();
       renderRunning();
       FS.emit('metronome:running', true); // the Android app keeps playing with the screen off while this is on
@@ -216,8 +242,7 @@
       eng.sources = [];
       eng.queue = [];
       eng.current = null;
-      if (eng.wake) eng.wake.release().catch(() => {});
-      eng.wake = null;
+      releaseScreen();
       renderRunning();
       resetVisuals();
       drums.stopped();
@@ -578,6 +603,7 @@
     /* ---- Actions ---- */
 
     function setBpm(v) {
+      if (trainerOn()) return; // the tempo trainer sets the tempo; the manual one is locked
       m.bpm = clampBpm(Math.round(v));
       if (!trainerOn()) eng.liveBpm = m.bpm;
       FS.save();
@@ -796,7 +822,8 @@
 
     /* ---- Keyboard ---- */
     document.addEventListener('keydown', (e) => {
-      if (FS.settings.tab !== 'metronome') return;
+      // defaultPrevented: the tabs or the theme menu already used this key.
+      if (FS.settings.tab !== 'metronome' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
       const tag = (e.target.tagName || '').toLowerCase();
       if (['input', 'select', 'textarea'].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (tag === 'button' && (e.code === 'Space' || e.key === 'Enter')) return; // let the focused button handle it

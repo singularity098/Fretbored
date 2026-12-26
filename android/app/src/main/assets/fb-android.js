@@ -15,6 +15,7 @@
   const rawSet = Storage.prototype.setItem;
   let frozen = false; // set while reloading for settings that changed in the folder
   let lastSaved = null; // settings JSON last written to (or read from) the file
+  let waiting = null; // settings synced while the metronome played, loaded when it stops
 
   const parseFile = (text) => {
     try {
@@ -35,7 +36,7 @@
   };
 
   function writeFile(value) {
-    if (value === lastSaved || !folder) return;
+    if (value === lastSaved || !folder || waiting) return; // don't overwrite a sync that is waiting
     let settings;
     try {
       settings = JSON.parse(value);
@@ -91,9 +92,14 @@
     const s = parseFile(text);
     if (!s || s === localStorage.getItem(KEY)) {
       lastSaved = s || lastSaved;
+      if (s) waiting = null;
       return;
     }
-    if (running) return; // don't cut the metronome off; picked up next time
+    if (running) {
+      // Don't cut the metronome off: load them when it stops (MainActivity hands a change over once).
+      waiting = s;
+      return;
+    }
     applyAndReload(s, 'Settings updated from the sync folder');
   };
 
@@ -104,6 +110,7 @@
       return;
     }
     folder = r.name;
+    waiting = null;
     renderFolder();
     const cur = localStorage.getItem(KEY);
     const s = r.text ? parseFile(r.text) : null;
@@ -129,6 +136,7 @@
     FS.on('metronome:running', (on) => {
       running = !!on;
       api.metronome(running);
+      if (!running && waiting) applyAndReload(waiting, 'Settings updated from the sync folder');
     });
   });
 
@@ -141,7 +149,7 @@
       dialogs[dialogs.length - 1].close();
       return true;
     }
-    const menu = document.querySelector('[aria-expanded="true"]');
+    const menu = document.querySelector('.topbar [aria-expanded="true"]');
     if (menu) {
       menu.click(); // the header menus' buttons toggle them (app.js popupMenu)
       return true;
@@ -212,6 +220,7 @@
       onclick: () => {
         api.forgetFolder();
         folder = null;
+        waiting = null;
         renderFolder();
         FS.toast('Stopped syncing — settings stay on this phone');
       },

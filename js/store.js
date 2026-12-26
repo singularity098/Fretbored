@@ -89,6 +89,10 @@
     saved = null;
   }
   FS.settings = merge(DEFAULTS, saved);
+  // A damaged custom tuning (a hand-edited or half-synced file) would stop the app from starting.
+  FS.settings.fretboard.customTunings = FS.settings.fretboard.customTunings.filter(
+    (t) => isObj(t) && typeof t.id === 'string' && typeof t.name === 'string' && Array.isArray(t.notes) && t.notes.length === t.strings && t.notes.every(Number.isInteger)
+  );
   // Style v1: Ring became the default; switch everyone over once (Classic stays one tap away).
   if (FS.settings.styleVersion < 1) {
     FS.settings.style = 'ring';
@@ -108,9 +112,11 @@
   // pending timers, which lost changes made just before leaving (e.g. the arpeggio speed). So a
   // pending save is also written at once when the page is hidden or unloaded.
   let timer = null;
+  let imported = false; // a backup was just imported: nothing may overwrite it before the reload
   function writeNow() {
     clearTimeout(timer);
     timer = null;
+    if (imported) return;
     try {
       localStorage.setItem(KEY, JSON.stringify(FS.settings));
     } catch (e) {
@@ -144,6 +150,7 @@
     } catch (e) {
       return 'The browser would not let the app save (storage unavailable).';
     }
+    imported = true;
     return null;
   };
 

@@ -81,7 +81,9 @@
 
     function currentFrets() {
       const n = FS.currentTuning().notes.length;
-      if (st.custom && st.custom.length === n) return st.custom;
+      // A custom shape must fit the instrument: this many strings, no note beyond the last fret.
+      if (Array.isArray(st.custom) && st.custom.length === n && st.custom.every((f) => f <= FS.settings.fretboard.frets)) return st.custom;
+      if (st.custom) unknown = false; // back to the last named chord
       st.custom = null;
       const v = getVoicings();
       if (!v.length) return null;

@@ -212,7 +212,10 @@
 
       cKey.textContent = t.pretty(md.sp.root);
       cMode.textContent = md.mode.short;
-      const parentName = t.spell(md.parent, t.SCALE_BY_ID.major.intervals, t.SCALE_BY_ID.major.labels).root;
+      // The parent key, its relative minor and its neighbours (IV, V) are all notes of the mode, so
+      // they take its spelling: E♭ minor belongs to G♭ major, not F♯.
+      const nameOf = (pc) => md.sp.names[md.scale.intervals.indexOf(t.mod12(pc - st.tonic))];
+      const parentName = nameOf(md.parent);
       cSig.textContent = !SIG[p] ? 'no ♯ / ♭' : SIG[p].includes('/') ? SIG[p].split('/')[parentName.includes('b') ? 1 : 0] : SIG[p];
 
       nowBar.set({
@@ -244,27 +247,21 @@
 
       // Related keys
       const relMinorPc = t.mod12(md.parent + 9);
-      const relMinor = t.spell(relMinorPc, t.SCALE_BY_ID.minor.intervals, t.SCALE_BY_ID.minor.labels).root;
+      const relMinor = nameOf(relMinorPc);
       related.innerHTML = '';
-      const sigNames = keySignature(md.parent);
+      const sigNames = keySignature(md.sp.names);
       related.append(
         h('div', { class: 'kv' }, h('span', null, 'Key signature'), h('strong', null, sigNames || 'No sharps or flats')),
         h('div', { class: 'kv' }, h('span', null, 'Relative major / minor'), h('strong', null, `${t.pretty(parentName)} major · ${t.pretty(relMinor)} minor`)),
         h('div', { class: 'kv' }, h('span', null, 'Neighbours'),
-          h('strong', null, `${t.pretty(nameAt(p - 1))} (IV) · ${t.pretty(nameAt(p + 1))} (V) of ${t.pretty(parentName)}`))
+          h('strong', null, `${t.pretty(nameOf(md.parent + 5))} (IV) · ${t.pretty(nameOf(md.parent + 7))} (V) of ${t.pretty(parentName)}`))
       );
     }
 
-    function nameAt(k) {
-      const pc = (((k % 12) + 12) % 12) * 7 % 12;
-      return t.spell(pc, t.SCALE_BY_ID.major.intervals, t.SCALE_BY_ID.major.labels).root;
-    }
-
-    function keySignature(parentPc) {
-      const sp = t.spell(parentPc, t.SCALE_BY_ID.major.intervals, t.SCALE_BY_ID.major.labels);
+    function keySignature(names) {
       const sharpOrder = ['F#', 'C#', 'G#', 'D#', 'A#', 'E#', 'B#'];
       const flatOrder = ['Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb', 'Fb'];
-      const acc = sp.names.filter((n) => n.length > 1);
+      const acc = names.filter((n) => n.length > 1);
       if (!acc.length) return '';
       const order = acc[0].includes('#') ? sharpOrder : flatOrder;
       return acc.sort((a, b) => order.indexOf(a) - order.indexOf(b)).map(t.pretty).join(' ');

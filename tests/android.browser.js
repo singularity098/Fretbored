@@ -167,6 +167,15 @@ function fakeBridge() {
   check('dialog is closed', await page.evaluate(() => document.getElementById('settings-dialog').open), false);
   check('back with nothing open is not handled', await page.evaluate(() => fbAndroidBack()), false);
 
+  // An opened-out section (more chord types) isn't a menu: back must not fold it up.
+  await page.evaluate(() => {
+    FS.showTab('chords');
+    document.querySelector('#panel-chords [aria-expanded]').click();
+  });
+  check('back leaves "Advanced" chords open', await page.evaluate(() => [fbAndroidBack(), FS.settings.chords.advanced].join()), 'false,true');
+  await page.evaluate(() => document.getElementById('theme-btn').click());
+  check('back closes the theme menu', await page.evaluate(() => [fbAndroidBack(), document.getElementById('theme-menu').hidden].join()), 'true,true');
+
   // 4. Backup export goes to Android's save dialog.
   await resetCalls();
   await page.evaluate(() => document.getElementById('settings-btn').click());
@@ -186,19 +195,34 @@ function fakeBridge() {
   check('starting the metronome starts the service', JSON.stringify((await calls('metronome')).map((c) => c[1])), '[true]');
   // A sync from another device while it plays must not reload (that would cut it off).
   await page.evaluate(() => {
-    const s = JSON.parse(JSON.parse(localStorage.getItem('test:bridge')).file);
+    const b = JSON.parse(localStorage.getItem('test:bridge'));
+    const s = JSON.parse(b.file);
     s.settings.metronome.bpm = 150;
-    fbAndroidSettingsChanged(JSON.stringify(s));
+    b.file = JSON.stringify(s);
+    Storage.prototype.setItem.call(localStorage, 'test:bridge', JSON.stringify(b));
+    fbAndroidSettingsChanged(b.file);
   });
   await page.waitForTimeout(300);
   check('no sync reload while the metronome plays', await page.evaluate(() => FS.settings.metronome.bpm), 102);
-  await page.evaluate(() => FS.emit('metronome:stop'));
+  // …nor may a save made meanwhile overwrite the other device's settings in the folder.
+  b = await bridge();
+  await page.evaluate(() => {
+    FS.settings.metronome.volume = 0.5;
+    FS.save();
+  });
   await page.waitForTimeout(300);
+  check('no file write over a waiting sync', (await bridge()).file === b.file, true);
+  let nav = page.waitForNavigation({ timeout: 3000 }).catch(() => null);
+  await page.evaluate(() => FS.emit('metronome:stop'));
+  await nav;
+  await loaded();
+  check('the waiting sync is loaded once the metronome stops', await page.evaluate(() => FS.settings.metronome.bpm), 150);
+  await page.evaluate(() => FS.showTab('metronome'));
   check('notification Stop stops the metronome', await page.evaluate(() => document.querySelector('#panel-metronome .start-btn').classList.contains('running')), false);
-  check('stopping ends the service', JSON.stringify((await calls('metronome')).map((c) => c[1])), '[true,false]');
+  check('stopping ends the service', JSON.stringify((await calls('metronome')).map((c) => c[1])).slice(0, 11), '[true,false');
 
   // 6. Settings changed in the folder by another device → reload with them.
-  let nav = page.waitForNavigation();
+  nav = page.waitForNavigation();
   await page.evaluate(() => {
     // As another device's sync would: the file changes, then MainActivity hands over its text.
     const b = JSON.parse(localStorage.getItem('test:bridge'));
