@@ -98,8 +98,9 @@
     popupMenu(btn, menu, () => menu.querySelector('[aria-checked="true"]'));
   }
 
-  // Header pop-up menu: opens under its button, closes on outside tap / Escape, arrow keys move.
-  // Returns close().
+  // Pop-up menu (header palette, metronome subdivisions): opens under its button, closes on outside
+  // tap / Escape, arrow keys move. Returns close().
+  FS.popupMenu = popupMenu;
   function popupMenu(btn, menu, focusFirst) {
     const items = () => [...menu.querySelectorAll('[role^="menuitem"]')];
     const open = () => {

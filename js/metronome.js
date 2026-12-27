@@ -30,6 +30,60 @@
   ];
   const SUB_BY_ID = Object.fromEntries(SUBDIVISIONS.map((s) => [s[0], s[2]]));
 
+  /*
+   * The figures as drawn notes (music fonts can't be relied on): x = where each note stands, beam =
+   * how many beams it has, dot = dotted, tuplet = the number above. A beam level joins neighbours
+   * that both have it; a note alone at a level gets a short stub, towards the note it belongs with.
+   */
+  const FIGURES = {
+    none: { x: [0], beam: [0] },
+    8: { x: [0, 16], beam: [1, 1] },
+    trip: { x: [0, 13, 26], beam: [1, 1, 1], tuplet: 3 },
+    16: { x: [0, 11, 22, 33], beam: [2, 2, 2, 2] },
+    5: { x: [0, 11, 22, 33, 44], beam: [2, 2, 2, 2, 2], tuplet: 5 },
+    6: { x: [0, 10, 20, 30, 40, 50], beam: [2, 2, 2, 2, 2, 2], tuplet: 6 },
+    swing: { x: [0, 19], beam: [0, 1], tuplet: 3, flag: true },
+    dotted: { x: [0, 21], beam: [1, 2], dot: 0 },
+    '8-16-16': { x: [0, 15, 26], beam: [1, 2, 2] },
+    '16-16-8': { x: [0, 11, 26], beam: [2, 2, 1] },
+    '16-8-16': { x: [0, 14, 28], beam: [2, 1, 2] },
+  };
+
+  function noteIcon(id) {
+    const f = FIGURES[id];
+    const HEAD = 28; // y of the note heads
+    const TOP = 11; // y of the first beam's upper edge
+    const stem = (i) => f.x[i] + 8.6; // x of the stem's middle
+    let s = '';
+    f.x.forEach((x, i) => {
+      s += `<ellipse cx="${x + 5}" cy="${HEAD}" rx="4.4" ry="3.2" transform="rotate(-22 ${x + 5} ${HEAD})"/>`;
+      s += `<rect x="${stem(i) - 0.7}" y="${TOP}" width="1.4" height="${HEAD - TOP - 1}"/>`;
+    });
+    if (f.dot !== undefined) s += `<circle cx="${f.x[f.dot] + 13}" cy="${HEAD - 1.5}" r="1.5"/>`;
+    const last = f.x.length - 1;
+    if (f.flag) {
+      const x = stem(last) - 0.7;
+      s += `<path d="M${x} ${TOP}c.6 4.2 6.6 5.6 4.4 12.2c.4-4.6-2.4-6-4.4-6.6z"/>`;
+    } else {
+      const beam = (x1, x2, level) => `<rect x="${x1 - 0.7}" y="${TOP + (level - 1) * 4.4}" width="${x2 - x1 + 1.4}" height="2.8"/>`;
+      for (let level = 1; level <= 2; level++) {
+        const has = (i) => f.beam[i] >= level;
+        f.x.forEach((_, i) => {
+          if (!has(i)) return;
+          if (has(i + 1)) s += beam(stem(i), stem(i + 1), level);
+          else if (!has(i - 1)) s += i === 0 ? beam(stem(0), stem(0) + 5.5, level) : beam(stem(i) - 5.5, stem(i), level);
+        });
+      }
+    }
+    if (f.tuplet) {
+      const mid = (stem(0) + stem(last)) / 2;
+      s += `<text x="${mid}" y="8.5" text-anchor="middle">${f.tuplet}</text>`;
+      // Notes that aren't beamed together need a bracket to show the group.
+      if (f.flag) s += `<path class="bracket" d="M1 8.5v-3H${mid - 5}M${mid + 5} 5.5H${stem(last) + 4}v3"/>`;
+    }
+    return h('span', { class: 'sub-icon', 'aria-hidden': 'true', html: `<svg viewBox="0 0 62 33" width="62" height="33">${s}</svg>` });
+  }
+
   const SOUND_SETS = {
     classic: { name: 'Classic', accent: 'high', beat: 'low', sub: 'low' },
     digital: { name: 'Digital', accent: 'digitalHigh', beat: 'digitalLow', sub: 'digitalLow' },
@@ -366,9 +420,10 @@
     /* ================================================================ UI */
 
     // The big number is a text field that looks like plain text. Until it is being edited it lets
-    // the pointer through to bpmBox, which takes the drag, the mouse wheel and the click to edit.
+    // the pointer through to bpmBox, which takes the mouse wheel and the click to edit (so a click
+    // always selects the whole number).
     const bpmNum = h('input', { type: 'text', inputmode: 'numeric', maxlength: 3, autocomplete: 'off', enterkeyhint: 'done', class: 'bpm-num', 'aria-label': 'Tempo in BPM' });
-    const bpmBox = h('div', { class: 'bpm-box', title: 'Click to type · drag or scroll to change' }, bpmNum);
+    const bpmBox = h('div', { class: 'bpm-box', title: 'Click to type · scroll to change' }, bpmNum);
     const bpmMark = h('div', { class: 'bpm-mark' });
     const slider = h('input', { type: 'range', min: MIN_BPM, max: MAX_BPM, step: 1, class: 'bpm-slider', 'aria-label': 'Tempo' });
     const startBtn = h('button', { class: 'btn primary start-btn', onclick: () => { commitTempo(); eng.running ? stop() : start(); } });
@@ -429,12 +484,33 @@
       renderAll();
     });
     const groupField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Grouping'), groupInput);
-    const subSel = h('select', { 'aria-label': 'Subdivision', class: 'sub-select' });
-    for (const [id, label] of SUBDIVISIONS) subSel.append(h('option', { value: id }, label));
-    subSel.addEventListener('change', () => {
-      m.subdivision = subSel.value;
-      FS.save();
+    // Subdivision: a menu of our own, because a <select> can't show drawings.
+    const subBtn = h('button', { class: 'sub-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
+    const subMenu = h('div', { class: 'theme-menu sub-menu', role: 'menu', 'aria-label': 'Subdivision', hidden: true });
+    for (const [id, label] of SUBDIVISIONS) {
+      subMenu.append(h('button', {
+        role: 'menuitemradio', class: 'theme-item', dataset: { sub: id },
+        onclick: () => {
+          m.subdivision = id;
+          FS.save();
+          renderSubdivision();
+        },
+      }, noteIcon(id), label));
+    }
+    const closeSubMenu = FS.popupMenu(subBtn, subMenu, () => subMenu.querySelector('[aria-checked="true"]'));
+    subMenu.addEventListener('keydown', (e) => {
+      e.stopPropagation(); // the metronome's own keys (tempo, tap) stay quiet while choosing
+      if (e.key === 'Tab') {
+        closeSubMenu();
+        subBtn.focus(); // Tab then moves on from the button
+      }
     });
+    function renderSubdivision() {
+      const [id, label] = SUBDIVISIONS.find((s) => s[0] === m.subdivision);
+      subBtn.replaceChildren(noteIcon(id), label);
+      subBtn.setAttribute('aria-label', `Subdivision: ${label}`);
+      subMenu.querySelectorAll('[data-sub]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sub === id)));
+    }
 
     // Sound
     const soundSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Click sound' });
@@ -574,7 +650,7 @@
             h('div', { class: 'inline wrap gap-lg' },
               field('Beats per bar', h('span', { class: 'inline' }, beatsStepper, h('span', { class: 'slash' }, '/'), noteSel)),
               groupField,
-              field('Subdivision', subSel),
+              field('Subdivision', h('div', { class: 'sub-picker' }, subBtn, subMenu)),
               h('button', { class: 'btn ghost small', onclick: () => applyDefaultAccents() }, 'Reset accents')
             )
           ),
@@ -600,7 +676,7 @@
 
     slider.addEventListener('input', () => setBpm(+slider.value));
 
-    /* ---- The big number: type, drag, mouse wheel ---- */
+    /* ---- The big number: type, mouse wheel ---- */
 
     const editing = () => document.activeElement === bpmNum;
     // For controls that can be pressed without taking the focus away from the number.
@@ -632,33 +708,8 @@
       }
     });
 
-    const DRAG_PX = 4; // pixels per BPM; up or right is faster
-    let drag = null;
-    let dragged = false; // the click that ends a drag must not open the number for typing
-    bpmBox.addEventListener('pointerdown', (e) => {
-      dragged = false;
-      if (!e.isPrimary || e.button !== 0 || editing() || trainerOn()) return;
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, bpm: m.bpm };
-      bpmBox.setPointerCapture(e.pointerId);
-    });
-    bpmBox.addEventListener('pointermove', (e) => {
-      if (!drag || e.pointerId !== drag.id) return;
-      const d = e.clientX - drag.x - (e.clientY - drag.y);
-      if (!dragged) {
-        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-        dragged = true;
-        bpmBox.classList.add('dragging');
-      }
-      const v = clampBpm(drag.bpm + Math.round(d / DRAG_PX));
-      if (v !== m.bpm) setBpm(v);
-    });
-    const endDrag = () => {
-      drag = null;
-      bpmBox.classList.remove('dragging');
-    };
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => bpmBox.addEventListener(ev, endDrag));
     bpmBox.addEventListener('click', () => {
-      if (!dragged && !editing()) bpmNum.focus();
+      if (!editing()) bpmNum.focus();
     });
 
     // Mouse wheel: one notch = 1 BPM (Shift: 5); a touchpad's small steps are added up. Ctrl+wheel
@@ -835,7 +886,7 @@
       noteSel.value = m.noteValue;
       groupField.hidden = m.noteValue < 8;
       groupInput.value = m.grouping;
-      subSel.value = m.subdivision;
+      renderSubdivision();
       soundSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === m.sound));
       volSlider.value = m.volume;
       subVolSlider.value = m.subVolume;

@@ -193,7 +193,7 @@ Script order in `index.html` matters:
 | `js/heatmap.js` | `FS.heatmap(opts)` → `{ el, render() }`: GitHub-style practice calendar (SVG, Sunday on top, weeks fitted to the width — 12…53, ResizeObserver; tap a day to show it in the caption). Also `FS.dayKey(date)`, `FS.pruneDays(obj)` (keeps `FS.HISTORY_DAYS` = 371), `FS.fmtMinutes(secs)`. Used by the Trainer (`stats.days`, notes answered) and Metronome (`metronome.usage`, seconds played) **only when `FS.standalone`** (store.js: `window.fbDesktop` or `window.fbAndroid` exists) — owner: the website's storage isn't durable enough, so it neither shows nor tracks it |
 | `js/about.js` | `FS.setupAbout()`: the About dialog (version-free: what it is, Lunar Magma's logo, the license, the repository — the only GitHub link in the app, owner), opened from `#about-btn` at the bottom of Settings |
 | `js/pitch.js` | `FS.pitch` — McLeod pitch detector with FFT autocorrelation (pure, unit-tested) |
-| `js/app.js` | Tabs (`FS.showTab(tab, from?)`), theme, startup, header pop-up menus (`popupMenu`: colour theme + style picker), `FS.setupSettings(ensureInit)` at startup, phone swipe between tabs (`setupSwipe`: the panel follows the finger once the move is clearly sideways — a non-passive `touchmove` then cancels page scroll — and on release slides off (past 30% width or a quick flick) or springs back; rubber-band at the first/last tab; ignores gestures starting on sideways-scrolling elements, inputs, dialogs or `[data-noswipe]`). Tabs are initialised lazily on first view |
+| `js/app.js` | Tabs (`FS.showTab(tab, from?)`), theme, startup, header pop-up menus (`popupMenu`, also `FS.popupMenu` for the metronome's subdivisions: colour theme + style picker), `FS.setupSettings(ensureInit)` at startup, phone swipe between tabs (`setupSwipe`: the panel follows the finger once the move is clearly sideways — a non-passive `touchmove` then cancels page scroll — and on release slides off (past 30% width or a quick flick) or springs back; rubber-band at the first/last tab; ignores gestures starting on sideways-scrolling elements, inputs, dialogs or `[data-noswipe]`). Tabs are initialised lazily on first view |
 | `css/style.css` | All styles; colours are CSS variables on `:root` (Dark) and one `:root[data-theme='…']` block per app theme |
 
 Events: `fretboard` (any fretboard setting or tuning changed → re-render), `tab` (tab switched),
@@ -307,8 +307,10 @@ Adding a style: `STYLES` + `stylePreview` case + CSS block + the smoke test's st
   visuals shift. The earliest setting is bounded by `LOOKAHEAD` — beats must already be queued to be
   drawn early. The smoke test measures the light-vs-audio lag at 0 and +200 ms.
 - Tempo entry: the big number (`.bpm-num`) is an `<input>` styled as text (read `.value`, not `textContent`). It has `pointer-events: none` until focused; its
-  wrapper `.bpm-box` takes click-to-edit, drag (4 px per BPM, `touch-action: none`) and wheel (also on the slider). Typing applies on blur/Enter; `showBpm()` never
+  wrapper `.bpm-box` takes click-to-edit (text cursor) and wheel (also on the slider). Dragging it to change the tempo was removed by the owner; don't bring it back. Typing applies on blur/Enter; `showBpm()` never
   writes while it's being edited; controls that may not take focus call `commitTempo()` first. The wheel is ignored within 200 ms of a page scroll.
+- Subdivision menu: `.sub-btn` + `.sub-menu` through `FS.popupMenu` (app.js), not a `<select>` (options can't hold drawings). `noteIcon(id)` draws each figure as SVG from `FIGURES`
+  (note positions, beams, dot, tuplet) — a new subdivision needs an entry there too. Android's back button closes it (`fb-android.js`).
 - Tempo display: queued beats carry the tempo they were scheduled at, which can be behind a ± tap.
   `draw()` only shows a beat's tempo while the tempo trainer is on (it changes tempo itself); otherwise
   the display shows `m.bpm`, or the old tempo would flash back for a beat or two.

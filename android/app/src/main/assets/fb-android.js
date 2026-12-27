@@ -149,9 +149,9 @@
       dialogs[dialogs.length - 1].close();
       return true;
     }
-    const menu = document.querySelector('.topbar [aria-expanded="true"]');
+    const menu = document.querySelector('.topbar [aria-expanded="true"], .sub-btn[aria-expanded="true"]');
     if (menu) {
-      menu.click(); // the header menus' buttons toggle them (app.js popupMenu)
+      menu.click(); // the menus' buttons toggle them (app.js popupMenu)
       return true;
     }
     return false;

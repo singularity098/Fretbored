@@ -779,8 +779,8 @@ input:disabled { opacity: 0.45; cursor: not-allowed; }
 .met-main { display: flex; flex-direction: column; align-items: stretch; gap: 16px; position: sticky; top: 84px; }
 
 .tempo-display { text-align: center; padding-top: 6px; }
-.bpm-box { width: fit-content; margin: 0 auto; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
-.bpm-box.locked { cursor: default; touch-action: auto; }
+.bpm-box { width: fit-content; margin: 0 auto; cursor: text; user-select: none; -webkit-user-select: none; }
+.bpm-box.locked { cursor: default; }
 /* A text field that looks like plain text; the pointer reaches it only while it is being edited. */
 input.bpm-num {
   display: block; width: 3.2ch; height: 1em; min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: center;
@@ -1174,6 +1174,22 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
   .tempo-row .bpm-slider { flex-basis: 100%; order: -1; }
   .beat-dot { width: 42px; height: 42px; }
 }
+
+/* Metronome subdivision menu: drawn notes in front of each name */
+.sub-picker { position: relative; }
+.sub-btn {
+  display: flex; align-items: center; gap: 10px; min-width: 232px; min-height: 44px; padding: 3px 32px 3px 10px;
+  border: 1px solid var(--border-strong); border-radius: 10px; color: var(--text); text-align: left; cursor: pointer;
+  background: var(--surface-2) linear-gradient(45deg, transparent 50%, var(--text-3) 50%) calc(100% - 15px) 55% / 5px 5px no-repeat;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 55%, calc(100% - 10px) 55%;
+}
+.sub-menu { left: 0; right: auto; min-width: 100%; max-height: min(490px, 70vh); overflow-y: auto; overscroll-behavior: contain; z-index: 13; }
+.sub-menu .theme-item { padding: 3px 10px; flex: none; }
+.sub-icon { flex: none; width: 62px; }
+.sub-icon svg { display: block; fill: currentColor; }
+.sub-icon text { font: italic 700 10px Georgia, 'Times New Roman', serif; }
+.sub-icon .bracket { fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* Metronome visual sync */
 .sync-field { margin-top: 14px; }

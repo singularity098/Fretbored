@@ -723,8 +723,11 @@ function settingsHelpers(page) {
       FS.audio.playBuffer = (buf, when) => (window.__beats.push(when), orig(buf, when));
       FS.settings.metronome.bpm = 120;
     });
-    check(`${P} metronome: subdivisions in one menu`, String(await page.$$eval('#panel-metronome .sub-select option', (o) => o.length)), '11');
-    await page.selectOption('#panel-metronome .sub-select', { label: 'Sixteenths' });
+    check(`${P} metronome: subdivisions in one menu`, String(await page.$$eval('#panel-metronome .sub-menu [data-sub] svg', (o) => o.length)), '11');
+    await page.click('#panel-metronome .sub-btn');
+    if (shots) await page.screenshot({ path: path.join(shots, `${P}-metronome-subdivisions.png`) });
+    await page.click('#panel-metronome .sub-menu [data-sub="16"]');
+    check(`${P} metronome: subdivision button shows the choice`, await page.textContent('#panel-metronome .sub-btn'), 'Sixteenths');
     check(`${P} metronome: subdivision chosen`, await page.evaluate(() => FS.settings.metronome.subdivision), '16');
     await page.click('.start-btn');
     await page.waitForTimeout(1300);

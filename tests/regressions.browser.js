@@ -107,7 +107,7 @@ const cases = {
     },
   },
 
-  // The big number: type into it, drag it, mouse wheel (also on the slider).
+  // The big number: type into it, mouse wheel (also on the slider).
   'metronome tempo': {
     tab: 'metronome',
     run: async (page) => {
@@ -142,55 +142,80 @@ const cases = {
       await page.mouse.down();
       await page.mouse.move(x, y - 40, { steps: 5 });
       await page.mouse.up();
-      check('tempo: dragging up 40 px adds 10, without opening it', [await bpm(), await shown(), await focused()], [110, 110, '']);
+      check('tempo: dragging does nothing', [await bpm(), await shown()], [100, 100]);
+      await page.evaluate(() => document.activeElement.blur());
+      check('tempo: text cursor over the number', await page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x, y)).cursor, [x, y]), 'text');
 
       await page.mouse.move(x, y);
       await page.mouse.wheel(0, -120);
       await page.waitForTimeout(80);
-      check('tempo: wheel up adds 1', await bpm(), 111);
+      check('tempo: wheel up adds 1', await bpm(), 101);
       for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 10);
       await page.waitForTimeout(80);
-      check('tempo: small touchpad steps add up', await bpm(), 110);
+      check('tempo: small touchpad steps add up', await bpm(), 100);
       await page.keyboard.down('Shift');
       await page.mouse.wheel(0, -120);
       await page.waitForTimeout(80);
       await page.keyboard.up('Shift');
-      check('tempo: Shift+wheel adds 5', await bpm(), 115);
+      check('tempo: Shift+wheel adds 5', await bpm(), 105);
       await page.mouse.move(...(await middle('.bpm-slider')));
       await page.mouse.wheel(0, 120);
       await page.waitForTimeout(80);
-      check('tempo: wheel on the slider', [await bpm(), await page.evaluate(() => +document.querySelector('.bpm-slider').value)], [114, 114]);
+      check('tempo: wheel on the slider', [await bpm(), await page.evaluate(() => +document.querySelector('.bpm-slider').value)], [104, 104]);
       check('tempo: the wheel did not scroll the page', await page.evaluate(() => window.scrollY), 0);
 
       await page.click('#panel-metronome .seg button[data-v="step"]');
       await page.mouse.click(x, y);
       await page.mouse.wheel(0, -120);
       await page.waitForTimeout(80);
-      check('tempo: locked while the tempo trainer is on', [await bpm(), await focused() === 'bpm-num'], [114, false]);
+      check('tempo: locked while the tempo trainer is on', [await bpm(), await focused() === 'bpm-num'], [104, false]);
     },
   },
 
-  // On a phone: a tap opens it, a drag changes it without scrolling the page or switching tabs.
+  // On a phone: a tap opens it; a swipe over it scrolls the page and never changes the tempo.
   'metronome tempo touch': {
     tab: 'metronome',
     context: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
     run: async (page) => {
       const cdp = await page.context().newCDPSession(page);
       const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
-      const b = await page.locator('.bpm-box').boundingBox();
-      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-      const state = () => page.evaluate(() => [FS.settings.metronome.bpm, FS.settings.tab, window.scrollY, document.activeElement.className]);
+      const middle = async () => {
+        const b = await page.locator('.bpm-box').boundingBox();
+        return [b.x + b.width / 2, b.y + b.height / 2];
+      };
+      const state = () => page.evaluate(() => [FS.settings.metronome.bpm, FS.settings.tab, window.scrollY > 0, document.activeElement.className]);
+      let [x, y] = await middle();
       await touch('touchStart', [[x, y]]);
       for (let i = 1; i <= 10; i++) await touch('touchMove', [[x, y - i * 8]]);
       await touch('touchEnd', []);
-      check('tempo touch: drag up', await state(), [120, 'metronome', 0, '']);
-      await touch('touchStart', [[x, y]]);
-      for (let i = 1; i <= 10; i++) await touch('touchMove', [[x - i * 8, y]]);
-      await touch('touchEnd', []);
       await page.waitForTimeout(300);
-      check('tempo touch: drag left', await state(), [100, 'metronome', 0, '']);
+      check('tempo touch: a swipe scrolls the page, not the tempo', await state(), [100, 'metronome', true, '']);
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(100);
+      [x, y] = await middle();
       await page.touchscreen.tap(x, y);
       check('tempo touch: a tap opens it', (await state())[3], 'bpm-num');
+    },
+  },
+
+  // The subdivision menu (our own, not a <select>): keyboard use must not reach the metronome's keys.
+  'metronome subdivision menu': {
+    tab: 'metronome',
+    run: async (page) => {
+      const state = () => page.evaluate(() => [FS.settings.metronome.subdivision, document.querySelector('.sub-menu').hidden, FS.settings.metronome.bpm, document.activeElement.className]);
+      await page.focus('.sub-btn');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('Enter');
+      check('subdivision menu: chosen by keyboard', await state(), ['trip', true, 100, 'sub-btn']);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Escape');
+      check('subdivision menu: Escape keeps the choice', await state(), ['trip', true, 100, 'sub-btn']);
+      await page.click('.sub-btn');
+      await page.click('.bpm-mark');
+      check('subdivision menu: closes on a click elsewhere', (await state())[1], true);
     },
   },
 

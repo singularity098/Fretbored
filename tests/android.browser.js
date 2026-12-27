@@ -176,6 +176,9 @@ function fakeBridge() {
   await page.evaluate(() => document.getElementById('theme-btn').click());
   check('back closes the theme menu', await page.evaluate(() => [fbAndroidBack(), document.getElementById('theme-menu').hidden].join()), 'true,true');
 
+  await page.evaluate(() => (FS.showTab('metronome'), document.querySelector('.sub-btn').click()));
+  check('back closes the subdivision menu', await page.evaluate(() => [fbAndroidBack(), document.querySelector('.sub-menu').hidden].join()), 'true,true');
+
   // 4. Backup export goes to Android's save dialog.
   await resetCalls();
   await page.evaluate(() => document.getElementById('settings-btn').click());
