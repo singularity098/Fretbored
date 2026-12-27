@@ -779,12 +779,19 @@ input:disabled { opacity: 0.45; cursor: not-allowed; }
 .met-main { display: flex; flex-direction: column; align-items: stretch; gap: 16px; position: sticky; top: 84px; }
 
 .tempo-display { text-align: center; padding-top: 6px; }
-.bpm-num {
+.bpm-box { width: fit-content; margin: 0 auto; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.bpm-box.locked { cursor: default; touch-action: auto; }
+/* A text field that looks like plain text; the pointer reaches it only while it is being edited. */
+input.bpm-num {
+  display: block; width: 3.2ch; height: 1em; min-height: 0; padding: 0; border: 0; border-radius: 0; text-align: center;
+  font-family: inherit; opacity: 1; pointer-events: none; outline: none; box-shadow: none; caret-color: var(--accent-text);
   font-size: clamp(72px, 14vw, 120px); line-height: 1; font-weight: 800; letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   background: linear-gradient(180deg, var(--text), color-mix(in srgb, var(--text) 55%, var(--accent-2)));
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+input.bpm-num:focus { pointer-events: auto; cursor: text; user-select: text; -webkit-user-select: text; outline: none; box-shadow: none; }
+input.bpm-num::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .bpm-unit { font-size: 12px; font-weight: 800; letter-spacing: 0.3em; color: var(--text-3); margin-top: 4px; }
 .bpm-mark { font-family: Georgia, 'Times New Roman', serif; font-style: italic; color: var(--accent-text); font-size: 18px; margin-top: 2px; }
 
@@ -822,7 +829,6 @@ input:disabled { opacity: 0.45; cursor: not-allowed; }
 .tempo-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
 .tempo-row .bpm-slider { flex: 1; }
 .tempo-row.locked { opacity: 0.6; }
-.bpm-input { width: 84px !important; text-align: center; font-weight: 700; font-size: 17px; min-height: 48px !important; }
 .tap-btn { min-height: 48px; min-width: 84px; font-size: 16px; }
 .tap-btn.flash { animation: tapflash 0.25s ease; }
 @keyframes tapflash { 0% { background: var(--accent); color: var(--on-accent); } 100% { } }

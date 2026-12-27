@@ -97,6 +97,10 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
 
         MetronomeService.onStopRequest = () -> runOnUiThread(() -> js("window.FS && FS.emit('metronome:stop')"));
+        MetronomeService.onStartRequest = () -> runOnUiThread(() -> {
+            web.onResume(); // onStop paused it if the metronome was stopped before the app was left
+            js("window.FS && FS.emit('metronome:start')");
+        });
         web.loadUrl(ORIGIN + "index.html");
     }
 
@@ -104,6 +108,7 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         web.onResume();
+        MetronomeService.appOpened(this);
     }
 
     @Override
@@ -127,6 +132,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         MetronomeService.onStopRequest = null;
+        MetronomeService.onStartRequest = null;
         stopService(new Intent(this, MetronomeService.class));
         web.destroy();
         io.shutdown();
@@ -199,10 +205,10 @@ public class MainActivity extends Activity {
                 prefs.edit().putBoolean("askedNotify", true).apply();
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, PERM_NOTIFY);
             }
-            startForegroundService(new Intent(this, MetronomeService.class));
+            MetronomeService.playing(this);
         } else {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            stopService(new Intent(this, MetronomeService.class));
+            MetronomeService.stopped(this);
         }
     }
 

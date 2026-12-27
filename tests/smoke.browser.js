@@ -723,7 +723,9 @@ function settingsHelpers(page) {
       FS.audio.playBuffer = (buf, when) => (window.__beats.push(when), orig(buf, when));
       FS.settings.metronome.bpm = 120;
     });
-    await page.click('#panel-metronome .pill:has-text("Sixteenths")');
+    check(`${P} metronome: subdivisions in one menu`, String(await page.$$eval('#panel-metronome .sub-select option', (o) => o.length)), '11');
+    await page.selectOption('#panel-metronome .sub-select', { label: 'Sixteenths' });
+    check(`${P} metronome: subdivision chosen`, await page.evaluate(() => FS.settings.metronome.subdivision), '16');
     await page.click('.start-btn');
     await page.waitForTimeout(1300);
     // ± while running: the display must go straight to the new tempo, never flash the old one back.
@@ -731,7 +733,11 @@ function settingsHelpers(page) {
     await page.evaluate(() => {
       window.__shown = [];
       const el = document.querySelector('.bpm-num');
-      new MutationObserver(() => window.__shown.push(+el.textContent)).observe(el, { childList: true, characterData: true, subtree: true });
+      const watch = () => {
+        if (window.__shown[window.__shown.length - 1] !== +el.value) window.__shown.push(+el.value);
+        requestAnimationFrame(watch);
+      };
+      watch();
     });
     const plus1 = page.locator('#panel-metronome button[aria-label="Increase tempo by 1"]');
     for (let k = 0; k < 6; k++) {

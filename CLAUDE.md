@@ -139,10 +139,13 @@ with user-visible changes — the owner asked for that.
   manifest and service worker when `window.fbAndroid` exists (a service worker's fetches would bypass the interception).
 - **Bridge:** `window.fbAndroid` (`@JavascriptInterface`, called on a WebView thread; UI work via `runOnUiThread`, file
   IO on a single-thread executor). Native → page by `evaluateJavascript` of `fbAndroidSettingsChanged(text)`,
-  `fbAndroidFolderChosen({name, text|error})`, `fbAndroidBack()` (true = it closed a dialog/menu) and `FS.emit('metronome:stop')`.
+  `fbAndroidFolderChosen({name, text|error})`, `fbAndroidBack()` (true = it closed a dialog/menu) and `FS.emit('metronome:stop' | 'metronome:start')` (start is handled in `app.js`, which builds the tab first if needed).
 - **Metronome with the screen off** (owner's must-have): `metronome.js` emits `metronome:running` (true/false) and
   listens for `metronome:stop`. While running, `MetronomeService` is a `mediaPlayback` foreground service (notification
-  with Stop, low-importance channel, POST_NOTIFICATIONS asked once) holding a partial wake lock; the WebView's renderer
+  with Stop, low-importance channel, POST_NOTIFICATIONS asked once) holding a partial wake lock. Stopped **from the notification** it stays in
+  the foreground on standby (no wake lock; buttons Start and Close) — without it Android freezes the cached app and Start would reach nothing;
+  `onStart`, Close or a swipe (Android 14+) ends standby, and a stop inside the app ends the service at once. While it exists, update it with
+  `notify()`, never a second `startForegroundService` (may be refused from the background); the WebView's renderer
   keeps `RENDERER_PRIORITY_IMPORTANT` even when invisible (`setRendererPriorityPolicy(…, false)`); `onStop` only calls
   `web.onPause()` when the metronome isn't playing; `FLAG_KEEP_SCREEN_ON` while it plays (WebView has no Wake Lock
   API; the power button still turns the screen off). Back with it playing = `moveTaskToBack`. `configChanges` keeps
@@ -303,6 +306,9 @@ Adding a style: `STYLES` + `stylePreview` case + CSS block + the smoke test's st
 - Visual sync (`metronome.syncMs`, −100…+300 ms): `draw()` uses `audibleNow() - syncMs`, so only the
   visuals shift. The earliest setting is bounded by `LOOKAHEAD` — beats must already be queued to be
   drawn early. The smoke test measures the light-vs-audio lag at 0 and +200 ms.
+- Tempo entry: the big number (`.bpm-num`) is an `<input>` styled as text (read `.value`, not `textContent`). It has `pointer-events: none` until focused; its
+  wrapper `.bpm-box` takes click-to-edit, drag (4 px per BPM, `touch-action: none`) and wheel (also on the slider). Typing applies on blur/Enter; `showBpm()` never
+  writes while it's being edited; controls that may not take focus call `commitTempo()` first. The wheel is ignored within 200 ms of a page scroll.
 - Tempo display: queued beats carry the tempo they were scheduled at, which can be behind a ± tap.
   `draw()` only shows a beat's tempo while the tempo trainer is on (it changes tempo itself); otherwise
   the display shows `m.bpm`, or the old tempo would flash back for a beat or two.

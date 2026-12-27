@@ -365,11 +365,13 @@
 
     /* ================================================================ UI */
 
-    const bpmNum = h('div', { class: 'bpm-num', 'aria-live': 'off' });
+    // The big number is a text field that looks like plain text. Until it is being edited it lets
+    // the pointer through to bpmBox, which takes the drag, the mouse wheel and the click to edit.
+    const bpmNum = h('input', { type: 'text', inputmode: 'numeric', maxlength: 3, autocomplete: 'off', enterkeyhint: 'done', class: 'bpm-num', 'aria-label': 'Tempo in BPM' });
+    const bpmBox = h('div', { class: 'bpm-box', title: 'Click to type · drag or scroll to change' }, bpmNum);
     const bpmMark = h('div', { class: 'bpm-mark' });
-    const bpmInput = h('input', { type: 'number', min: MIN_BPM, max: MAX_BPM, inputmode: 'numeric', class: 'bpm-input', 'aria-label': 'Tempo in BPM' });
     const slider = h('input', { type: 'range', min: MIN_BPM, max: MAX_BPM, step: 1, class: 'bpm-slider', 'aria-label': 'Tempo' });
-    const startBtn = h('button', { class: 'btn primary start-btn', onclick: () => (eng.running ? stop() : start()) });
+    const startBtn = h('button', { class: 'btn primary start-btn', onclick: () => { commitTempo(); eng.running ? stop() : start(); } });
     const tapBtn = h('button', { class: 'btn tap-btn', onclick: () => tap() }, 'Tap');
     const dots = h('div', { class: 'beat-dots', role: 'group', 'aria-label': 'Beats — tap to change accent' });
     const sweep = h('div', { class: 'sweep' }, h('div', { class: 'sweep-ball' }));
@@ -382,6 +384,7 @@
       const fire = () => setBpm(m.bpm + delta);
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
+        commitTempo();
         fire();
         timer = setTimeout(() => (rep = setInterval(fire, 70)), 400);
       });
@@ -426,10 +429,12 @@
       renderAll();
     });
     const groupField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Grouping'), groupInput);
-    const subPills = h('div', { class: 'pills', role: 'group', 'aria-label': 'Subdivision' });
-    for (const [id, label] of SUBDIVISIONS) {
-      subPills.append(h('button', { class: 'pill', dataset: { v: id }, onclick: () => { m.subdivision = id; FS.save(); renderAll(); } }, label));
-    }
+    const subSel = h('select', { 'aria-label': 'Subdivision', class: 'sub-select' });
+    for (const [id, label] of SUBDIVISIONS) subSel.append(h('option', { value: id }, label));
+    subSel.addEventListener('change', () => {
+      m.subdivision = subSel.value;
+      FS.save();
+    });
 
     // Sound
     const soundSeg = h('div', { class: 'seg', role: 'group', 'aria-label': 'Click sound' });
@@ -553,14 +558,14 @@
     panel.append(
       h('div', { class: 'met-layout' },
         h('div', { class: 'card met-main' },
-          h('div', { class: 'tempo-display' }, bpmNum, h('div', { class: 'bpm-unit' }, 'BPM'), bpmMark),
+          h('div', { class: 'tempo-display' }, bpmBox, h('div', { class: 'bpm-unit' }, 'BPM'), bpmMark),
           sweep,
           dots,
           h('p', { class: 'hint center' }, 'Tap a beat to cycle accent · normal · soft · mute'),
           h('div', { class: 'tempo-row' }, stepBtn('−5', -5), stepBtn('−1', -1), slider, stepBtn('+1', 1), stepBtn('+5', 5)),
-          h('div', { class: 'tempo-row' }, bpmInput, tapBtn, startBtn),
+          h('div', { class: 'tempo-row' }, tapBtn, startBtn),
           status,
-          h('p', { class: 'hint center kbd-hint' }, 'Space start/stop · ↑/↓ tempo (Shift ×5) · T tap')
+          h('p', { class: 'hint center kbd-hint' }, 'Space start/stop · ↑/↓ or mouse wheel tempo (Shift ×5) · T tap')
         ),
         h('div', { class: 'met-side' },
           drumHost,
@@ -569,10 +574,9 @@
             h('div', { class: 'inline wrap gap-lg' },
               field('Beats per bar', h('span', { class: 'inline' }, beatsStepper, h('span', { class: 'slash' }, '/'), noteSel)),
               groupField,
+              field('Subdivision', subSel),
               h('button', { class: 'btn ghost small', onclick: () => applyDefaultAccents() }, 'Reset accents')
-            ),
-            h('h3', { class: 'section-title' }, 'Subdivision'),
-            subPills
+            )
           ),
           h('div', { class: 'card' },
             h('h3', { class: 'section-title' }, 'Tempo trainer'),
@@ -595,10 +599,93 @@
     );
 
     slider.addEventListener('input', () => setBpm(+slider.value));
-    bpmInput.addEventListener('change', () => {
-      const v = parseInt(bpmInput.value, 10);
-      setBpm(isNaN(v) ? m.bpm : v);
+
+    /* ---- The big number: type, drag, mouse wheel ---- */
+
+    const editing = () => document.activeElement === bpmNum;
+    // For controls that can be pressed without taking the focus away from the number.
+    function commitTempo() {
+      if (editing()) bpmNum.blur();
+    }
+    bpmNum.addEventListener('focus', () => bpmNum.select());
+    bpmNum.addEventListener('input', () => {
+      const digits = bpmNum.value.replace(/\D/g, '');
+      if (digits !== bpmNum.value) bpmNum.value = digits;
     });
+    bpmNum.addEventListener('blur', () => {
+      const v = parseInt(bpmNum.value, 10);
+      if (!isNaN(v)) setBpm(v);
+      renderTempo(); // left empty (or locked meanwhile): back to the current tempo
+    });
+    bpmNum.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        bpmNum.blur();
+      } else if (e.key === 'Escape') {
+        bpmNum.value = '';
+        bpmNum.blur();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        const v = parseInt(bpmNum.value, 10);
+        setBpm((isNaN(v) ? m.bpm : v) + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1));
+        bpmNum.value = m.bpm;
+        bpmNum.select();
+      }
+    });
+
+    const DRAG_PX = 4; // pixels per BPM; up or right is faster
+    let drag = null;
+    let dragged = false; // the click that ends a drag must not open the number for typing
+    bpmBox.addEventListener('pointerdown', (e) => {
+      dragged = false;
+      if (!e.isPrimary || e.button !== 0 || editing() || trainerOn()) return;
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, bpm: m.bpm };
+      bpmBox.setPointerCapture(e.pointerId);
+    });
+    bpmBox.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const d = e.clientX - drag.x - (e.clientY - drag.y);
+      if (!dragged) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+        dragged = true;
+        bpmBox.classList.add('dragging');
+      }
+      const v = clampBpm(drag.bpm + Math.round(d / DRAG_PX));
+      if (v !== m.bpm) setBpm(v);
+    });
+    const endDrag = () => {
+      drag = null;
+      bpmBox.classList.remove('dragging');
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => bpmBox.addEventListener(ev, endDrag));
+    bpmBox.addEventListener('click', () => {
+      if (!dragged && !editing()) bpmNum.focus();
+    });
+
+    // Mouse wheel: one notch = 1 BPM (Shift: 5); a touchpad's small steps are added up. Ctrl+wheel
+    // stays zoom, and a page scroll that carries the pointer onto the control goes on scrolling.
+    let scrolledAt = -1000;
+    window.addEventListener('scroll', () => (scrolledAt = performance.now()), { passive: true });
+    let wheelSum = 0;
+    const onWheel = (e) => {
+      if (e.ctrlKey || trainerOn() || performance.now() - scrolledAt < 200) return;
+      const lines = e.deltaMode !== 0; // read before the deltas: Firefox then reports lines
+      const d = -(e.deltaY || e.deltaX) * (lines ? 40 : 1); // Shift turns the wheel sideways
+      if (!d) return;
+      e.preventDefault();
+      commitTempo();
+      let steps;
+      if (Math.abs(d) >= 40) {
+        steps = Math.sign(d) * Math.max(1, Math.round(Math.abs(d) / 120));
+        wheelSum = 0;
+      } else {
+        if (d * wheelSum < 0) wheelSum = 0;
+        wheelSum += d;
+        steps = Math.trunc(wheelSum / 40);
+        wheelSum -= steps * 40;
+      }
+      if (steps) setBpm(m.bpm + steps * (e.shiftKey ? 5 : 1));
+    };
+    [bpmBox, slider].forEach((el) => el.addEventListener('wheel', onWheel, { passive: false }));
 
     /* ---- Actions ---- */
 
@@ -668,12 +755,11 @@
     function renderTempo() {
       // Trainer running: the tempo being heard (scheduling runs ahead of the audio).
       const shown = !trainerOn() ? m.bpm : eng.running ? (eng.current ? eng.current.bpm : eng.liveBpm) : m.trainer.start;
-      setText(bpmNum, Math.round(shown));
-      setText(bpmMark, tempoMarking(shown));
+      showBpm(shown);
       slider.value = m.bpm;
-      if (document.activeElement !== bpmInput) bpmInput.value = m.bpm;
       const locked = trainerOn();
-      [slider, bpmInput].forEach((el) => (el.disabled = locked));
+      bpmBox.classList.toggle('locked', locked);
+      [slider, bpmNum].forEach((el) => (el.disabled = locked));
       slider.parentElement.classList.toggle('locked', locked);
     }
 
@@ -749,7 +835,7 @@
       noteSel.value = m.noteValue;
       groupField.hidden = m.noteValue < 8;
       groupInput.value = m.grouping;
-      subPills.querySelectorAll('.pill').forEach((b) => b.classList.toggle('active', b.dataset.v === m.subdivision));
+      subSel.value = m.subdivision;
       soundSeg.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.v === m.sound));
       volSlider.value = m.volume;
       subVolSlider.value = m.subVolume;
@@ -775,6 +861,12 @@
       if (el.textContent !== v) el.textContent = v;
     }
 
+    function showBpm(bpm) {
+      const v = String(Math.round(bpm));
+      if (!editing() && bpmNum.value !== v) bpmNum.value = v;
+      setText(bpmMark, tempoMarking(bpm));
+    }
+
     let lastStatus = 0;
     function draw() {
       if (!eng.running) return;
@@ -794,8 +886,7 @@
           // Otherwise the display shows the chosen tempo — beats queued before a ± tap still
           // carry the old tempo and would flash it back for a moment.
           if (trainerOn()) {
-            setText(bpmNum, Math.round(c.bpm));
-            setText(bpmMark, tempoMarking(c.bpm));
+            showBpm(c.bpm);
           }
           // Alternate between two identical animations to restart the pulse without
           // forcing a layout on every beat.

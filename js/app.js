@@ -311,6 +311,12 @@
     setupThemeMenu();
     FS.setupSettings(ensureInit);
     FS.setupAbout();
+    // The Start button in the Android app's notification; the tab may not have been opened yet
+    // (its stop counterpart is in metronome.js).
+    FS.on('metronome:start', () => {
+      ensureInit('metronome');
+      FS.metronome.start();
+    });
 
     const fromHash = location.hash.slice(1);
     FS.showTab(TABS.includes(fromHash) ? fromHash : FS.settings.tab);

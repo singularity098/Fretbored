@@ -221,6 +221,19 @@ function fakeBridge() {
   check('notification Stop stops the metronome', await page.evaluate(() => document.querySelector('#panel-metronome .start-btn').classList.contains('running')), false);
   check('stopping ends the service', JSON.stringify((await calls('metronome')).map((c) => c[1])).slice(0, 11), '[true,false');
 
+  // The notification's Start button — also when the page was reloaded on another tab meanwhile.
+  await page.evaluate(() => FS.showTab('scales'));
+  await page.waitForTimeout(300);
+  await page.reload();
+  await loaded();
+  await resetCalls();
+  await page.evaluate(() => FS.emit('metronome:start'));
+  await page.waitForTimeout(400);
+  check('notification Start starts the metronome', JSON.stringify((await calls('metronome')).map((c) => c[1])), '[true]');
+  check('…without changing the tab', await page.evaluate(() => FS.settings.tab), 'scales');
+  await page.evaluate(() => FS.emit('metronome:stop'));
+  await page.waitForTimeout(200);
+
   // 6. Settings changed in the folder by another device → reload with them.
   nav = page.waitForNavigation();
   await page.evaluate(() => {

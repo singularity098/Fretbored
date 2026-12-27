@@ -107,6 +107,93 @@ const cases = {
     },
   },
 
+  // The big number: type into it, drag it, mouse wheel (also on the slider).
+  'metronome tempo': {
+    tab: 'metronome',
+    run: async (page) => {
+      const bpm = () => page.evaluate(() => FS.settings.metronome.bpm);
+      const shown = () => page.evaluate(() => +document.querySelector('.bpm-num').value);
+      const focused = () => page.evaluate(() => document.activeElement.className);
+      const middle = async (sel) => {
+        const b = await page.locator(sel).boundingBox();
+        return [b.x + b.width / 2, b.y + b.height / 2];
+      };
+      const [x, y] = await middle('.bpm-box');
+      await page.mouse.click(x, y);
+      check('tempo: a click opens the number for typing', await focused(), 'bpm-num');
+      await page.keyboard.press('Delete');
+      await page.keyboard.type('1x37');
+      check('tempo: nothing changes while typing', await bpm(), 100);
+      await page.keyboard.press('Enter');
+      check('tempo: typed and applied with Enter', [await bpm(), await shown(), await focused()], [137, 137, '']);
+      await page.mouse.click(x, y);
+      await page.keyboard.type('90');
+      await page.keyboard.press('Escape');
+      check('tempo: Escape keeps the old one', [await bpm(), await shown()], [137, 137]);
+      await page.mouse.click(x, y);
+      await page.keyboard.type('999');
+      await page.click('#panel-metronome [aria-label="Decrease tempo by 5"]');
+      check('tempo: limited to 300, and applied before the −5 button', [await bpm(), await shown()], [295, 295]);
+      await page.mouse.click(x, y);
+      await page.keyboard.type('100');
+      await page.keyboard.press('Enter');
+
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y - 40, { steps: 5 });
+      await page.mouse.up();
+      check('tempo: dragging up 40 px adds 10, without opening it', [await bpm(), await shown(), await focused()], [110, 110, '']);
+
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, -120);
+      await page.waitForTimeout(80);
+      check('tempo: wheel up adds 1', await bpm(), 111);
+      for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 10);
+      await page.waitForTimeout(80);
+      check('tempo: small touchpad steps add up', await bpm(), 110);
+      await page.keyboard.down('Shift');
+      await page.mouse.wheel(0, -120);
+      await page.waitForTimeout(80);
+      await page.keyboard.up('Shift');
+      check('tempo: Shift+wheel adds 5', await bpm(), 115);
+      await page.mouse.move(...(await middle('.bpm-slider')));
+      await page.mouse.wheel(0, 120);
+      await page.waitForTimeout(80);
+      check('tempo: wheel on the slider', [await bpm(), await page.evaluate(() => +document.querySelector('.bpm-slider').value)], [114, 114]);
+      check('tempo: the wheel did not scroll the page', await page.evaluate(() => window.scrollY), 0);
+
+      await page.click('#panel-metronome .seg button[data-v="step"]');
+      await page.mouse.click(x, y);
+      await page.mouse.wheel(0, -120);
+      await page.waitForTimeout(80);
+      check('tempo: locked while the tempo trainer is on', [await bpm(), await focused() === 'bpm-num'], [114, false]);
+    },
+  },
+
+  // On a phone: a tap opens it, a drag changes it without scrolling the page or switching tabs.
+  'metronome tempo touch': {
+    tab: 'metronome',
+    context: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+    run: async (page) => {
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
+      const b = await page.locator('.bpm-box').boundingBox();
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      const state = () => page.evaluate(() => [FS.settings.metronome.bpm, FS.settings.tab, window.scrollY, document.activeElement.className]);
+      await touch('touchStart', [[x, y]]);
+      for (let i = 1; i <= 10; i++) await touch('touchMove', [[x, y - i * 8]]);
+      await touch('touchEnd', []);
+      check('tempo touch: drag up', await state(), [120, 'metronome', 0, '']);
+      await touch('touchStart', [[x, y]]);
+      for (let i = 1; i <= 10; i++) await touch('touchMove', [[x - i * 8, y]]);
+      await touch('touchEnd', []);
+      await page.waitForTimeout(300);
+      check('tempo touch: drag left', await state(), [100, 'metronome', 0, '']);
+      await page.touchscreen.tap(x, y);
+      check('tempo touch: a tap opens it', (await state())[3], 'bpm-num');
+    },
+  },
+
   'trainer keys': {
     tab: 'trainer',
     run: async (page) => {
