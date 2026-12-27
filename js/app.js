@@ -158,7 +158,12 @@
       panel.hidden = !on;
       panel.classList.toggle('slide-next', on && from === 'next');
       panel.classList.toggle('slide-prev', on && from === 'prev');
-      if (on && btn.scrollIntoView) btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (on) {
+        // The phone header's button wears the current tool's icon and name.
+        const now = document.querySelector('#tool-btn .tool-now');
+        now.replaceChildren(...[...btn.childNodes].map((n) => n.cloneNode(true)));
+        document.getElementById('tool-btn').setAttribute('aria-label', `${btn.textContent}, choose a tool`);
+      }
     }
     ensureInit(tab);
     FS.emit('tab', tab);
@@ -167,11 +172,123 @@
   };
 
   /*
+   * Phones: the tabs are a menu of tiles under the header's tool button (css: .tool-btn, .tabs.open).
+   * Two ways to choose, both from the same press: tap the button and then a tile, or press, slide to
+   * a tile and let go. The menu opens as soon as the button is pressed. Letting go on the button or
+   * in a gap between tiles leaves it open; letting go outside it closes it without choosing.
+   */
+  function setupToolMenu() {
+    const btn = document.getElementById('tool-btn');
+    const menu = document.getElementById('tool-tabs');
+    const shade = document.getElementById('tool-shade');
+    let press = null; // the press in progress: { x, y, wasOpen, moved }
+    let pressEnd = -Infinity; // when the last mouse press ended, to skip the click that follows it
+    const isOpen = () => menu.classList.contains('open');
+    const setOpen = (on) => {
+      const hadFocus = menu.contains(document.activeElement);
+      menu.classList.toggle('open', on);
+      shade.hidden = !on;
+      btn.setAttribute('aria-expanded', String(on));
+      if (!on && hadFocus) btn.focus({ preventScroll: true }); // the tiles are gone now
+    };
+    const setHot = (tile) => menu.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', b === tile));
+    const at = (x, y) => document.elementFromPoint(x, y);
+
+    const begin = (x, y) => {
+      press = { x, y, wasOpen: isOpen(), moved: false };
+      setOpen(true);
+    };
+    const move = (x, y) => {
+      if (!press) return;
+      // A tap's small wobble isn't a slide.
+      if (!press.moved && Math.hypot(x - press.x, y - press.y) < 10) return;
+      press.moved = true;
+      const el = at(x, y);
+      setHot(el && el.closest('#tool-tabs button'));
+    };
+    const finish = (x, y, clickFollows) => {
+      if (!press) return;
+      const { wasOpen, moved } = press;
+      press = null;
+      if (clickFollows) pressEnd = performance.now();
+      setHot(null);
+      if (!moved) return setOpen(!wasOpen);
+      const el = at(x, y);
+      const tile = el && el.closest('#tool-tabs button');
+      if (tile) FS.showTab(tile.dataset.tab);
+      if (tile || !el || !el.closest('#tool-tabs, #tool-btn')) setOpen(false);
+    };
+    const cancel = () => {
+      if (!press) return;
+      press = null;
+      setHot(null);
+      setOpen(false);
+    };
+
+    // Touch events rather than pointer events: Firefox for Android can send pointercancel during a
+    // long press. preventDefault keeps its long-press gesture and the click after a tap away.
+    // The tiles take touches the same way, so a finger can also slide from one tile to another (and
+    // Chrome swallows the click of a tap that comes while the page is still coasting from a swipe).
+    for (const el of [btn, menu]) {
+      el.addEventListener('touchstart', (e) => {
+        if (e.cancelable) e.preventDefault();
+        if (e.touches.length > 1) return cancel();
+        const { clientX: x, clientY: y } = e.touches[0];
+        begin(x, y);
+        if (el === menu) {
+          press.moved = true; // already on the tiles: what is under the finger counts at once
+          move(x, y);
+        }
+      }, { passive: false });
+      el.addEventListener('touchmove', (e) => {
+        if (e.cancelable) e.preventDefault();
+        move(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: false });
+      el.addEventListener('touchend', (e) => {
+        if (e.cancelable) e.preventDefault();
+        finish(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+      }, { passive: false });
+      el.addEventListener('touchcancel', cancel);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' || e.button !== 0) return;
+      btn.setPointerCapture(e.pointerId);
+      begin(e.clientX, e.clientY);
+    });
+    btn.addEventListener('pointermove', (e) => e.pointerType !== 'touch' && move(e.clientX, e.clientY));
+    btn.addEventListener('pointerup', (e) => e.pointerType !== 'touch' && finish(e.clientX, e.clientY, true));
+    btn.addEventListener('pointercancel', (e) => e.pointerType !== 'touch' && cancel());
+
+    // Keyboard, screen readers and Android's back button only send a click.
+    btn.addEventListener('click', () => {
+      if (performance.now() - pressEnd < 100) return;
+      setOpen(!isOpen());
+      if (isOpen()) menu.querySelector('[aria-selected="true"]').focus({ preventScroll: true });
+    });
+    menu.addEventListener('click', (e) => e.target.closest('button') && setOpen(false));
+    shade.addEventListener('click', () => setOpen(false)); // on click, so the tap doesn't reach the page below
+    document.addEventListener('pointerdown', (e) => {
+      if (isOpen() && !e.target.closest('#tool-tabs, #tool-btn, #tool-shade')) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !isOpen()) return;
+      e.preventDefault();
+      press = null;
+      setHot(null);
+      setOpen(false);
+    });
+    // Turned sideways or resized to where the tabs fit in the header again.
+    window.addEventListener('resize', () => isOpen() && !btn.offsetParent && setOpen(false));
+  }
+
+  /*
    * Phones: drag the page sideways to move between tabs. The panel follows the finger; letting go
    * past about a third of the screen (or after a quick flick) slides it off and the neighbouring
    * tab slides in from that side, otherwise it springs back. At the first/last tab the page only
    * stretches a little. Gestures that start on something that scrolls sideways (sideways
-   * fretboard, tab bar), a form control or a dialog are left alone, as are mostly-vertical moves.
+   * fretboard), the tool menu, a form control or a dialog are left alone, as are mostly-vertical moves.
    */
   function setupSwipe() {
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -293,6 +410,7 @@
     applyStyle();
     setupPwa();
     setupSwipe();
+    setupToolMenu();
 
     document.querySelectorAll('[role="tab"]').forEach((btn) => {
       btn.addEventListener('click', () => FS.showTab(btn.dataset.tab));

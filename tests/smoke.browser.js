@@ -100,6 +100,11 @@ function settingsHelpers(page) {
     const { openSettings, closeSettings, inSettings } = settingsHelpers(page);
     page.on('pageerror', (e) => failures.push(`[${name}] page error: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && failures.push(`[${name}] console error: ${m.text()}`));
+    // Phones choose tabs from the menu under the header's tool button.
+    const goTab = async (tab) => {
+      if (name === 'phone') await page.click('#tool-btn');
+      await page.click(`#tab-${tab}`);
+    };
     const shot = async (n) => shots && page.screenshot({ path: path.join(shots, `${name}-${n}.png`), fullPage: true });
     await page.goto(url + '#scales');
     await page.evaluate(() => localStorage.clear());
@@ -110,14 +115,14 @@ function settingsHelpers(page) {
     // Layout: tab order, and the fretboard is the first section wherever it appears.
     check(`${P} tab order`, await page.$$eval('[role="tab"]', (t) => t.map((x) => x.dataset.tab).join(' ')), 'scales chords arpeggios circle trainer tuner metronome');
     for (const tab of ['scales', 'chords', 'arpeggios', 'trainer']) {
-      await page.click(`#tab-${tab}`);
+      await goTab(tab);
       await page.waitForTimeout(150);
       check(`${P} ${tab}: fretboard is the first section`, String(await page.$eval(`#panel-${tab}`, (p) => p.firstElementChild.classList.contains('board-card'))), 'true');
     }
     // Desktop only: the fretboard sticks under the top bar with the play bar right under it; phones keep the
     // bar pinned to the bottom of the screen and the board scrolls with the page.
     for (const tab of ['scales', 'chords', 'arpeggios', 'trainer']) {
-      await page.click(`#tab-${tab}`);
+      await goTab(tab);
       await page.waitForTimeout(150);
       await page.evaluate(() => window.scrollTo(0, 400));
       await page.waitForTimeout(150);
@@ -138,7 +143,7 @@ function settingsHelpers(page) {
       check(`${P} ${tab}: board pinned / play bar placement when scrolled`, JSON.stringify(r), JSON.stringify(want));
       await page.evaluate(() => window.scrollTo(0, 0));
     }
-    await page.click('#tab-scales');
+    await goTab('scales');
     await page.waitForTimeout(150);
 
     // App colour themes: header palette menu, remembered; Dark stays the default.
@@ -244,15 +249,93 @@ function settingsHelpers(page) {
       check(`${P} swipe right: previous tab`, await tab(), 'scales');
       await swipe('#panel-scales .hero', 160);
       check(`${P} swipe right on the first tab stays`, `${await tab()} ${await shift('scales')}`, 'scales 0');
-      await page.click('#tab-circle');
+      await goTab('circle');
       await swipe('#panel-circle .circle-card', 160); // right, so the Trainer isn't started early (its answer timing)
       check(`${P} swipe right from Circle → Arpeggios`, await tab(), 'arpeggios');
-      await page.click('#tab-scales');
+      await goTab('scales');
       await page.waitForTimeout(150);
       await swipe('#panel-scales .fretboard-scroll', -160);
       check(`${P} swipe on the sideways fretboard scrolls it, not the tabs`, await tab(), 'scales');
       check(`${P} page never scrolls sideways`, String(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), 'true');
       await page.evaluate(() => window.scrollTo(0, 0));
+
+      // Tool menu: tap the button then a tile, or press, slide to a tile and let go.
+      const mid = (sel) => page.$eval(sel, (el) => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+      const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });
+      const open = () => page.$eval('#tool-tabs', (m) => getComputedStyle(m).display !== 'none');
+      const state = async () => `${await tab()} ${(await open()) ? 'open' : 'closed'}`;
+      const button = await mid('#tool-btn');
+      check(`${P} tool menu: closed at first, the button names the tool`, `${await state()} ${(await page.innerText('#tool-btn')).trim()}`, 'scales closed Scales');
+      const tapAt = async (p) => { await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(150); };
+      await tapAt(button);
+      check(`${P} tool menu: a tap opens it and leaves it open`, await state(), 'scales open');
+      const outside = await page.$$eval('#tool-tabs button', (bs) => bs.filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || b.scrollWidth > b.clientWidth; }).length);
+      check(`${P} tool menu: every tile fits on the screen`, String(outside), '0');
+      await tapAt(await mid('#tab-tuner'));
+      check(`${P} tool menu: tapping a tile opens the tool`, `${await state()} ${(await page.innerText('#tool-btn')).trim()}`, 'tuner closed Tuner');
+      await tapAt(button);
+      await tapAt(button);
+      check(`${P} tool menu: a second tap on the button closes it`, await state(), 'tuner closed');
+      await tapAt(button);
+      await tapAt({ x: 195, y: 500 });
+      check(`${P} tool menu: a tap beside it only closes it`, await state(), 'tuner closed');
+      // Holds the button, then slides to `to` without letting go.
+      const slide = async (to, hold = 400) => {
+        await touch('touchStart', button);
+        await page.waitForTimeout(hold);
+        for (let k = 1; k <= 6; k++) await touch('touchMove', { x: button.x + ((to.x - button.x) * k) / 6, y: button.y + ((to.y - button.y) * k) / 6 });
+      };
+      const letGo = async () => { await touch('touchEnd'); await page.waitForTimeout(300); };
+      await tapAt(button); // open it to measure the tiles
+      const chords = await mid('#tab-chords');
+      const metronome = await mid('#tab-metronome');
+      const gap = await page.evaluate(() => { const a = document.getElementById('tab-scales').getBoundingClientRect(); const b = document.getElementById('tab-chords').getBoundingClientRect(); return { x: (a.right + b.left) / 2, y: a.top + 40 }; });
+      await tapAt(button);
+      await slide(metronome);
+      check(`${P} tool menu: sliding marks the tile under the finger, page stays put`, `${await page.$$eval('#tool-tabs .hot', (b) => b.map((x) => x.dataset.tab).join())} ${await state()} ${await shift('tuner')}`, 'metronome tuner open 0');
+      await letGo();
+      check(`${P} tool menu: letting go on a tile opens the tool`, `${await state()} ${await page.$$eval('#tool-tabs .hot', (b) => b.length)}`, 'metronome closed 0');
+      await slide(chords, 0);
+      await letGo();
+      check(`${P} tool menu: a quick slide works too`, await state(), 'chords closed');
+      await slide({ x: 195, y: 600 });
+      await letGo();
+      check(`${P} tool menu: letting go outside chooses nothing`, await state(), 'chords closed');
+      await slide(gap);
+      await letGo();
+      check(`${P} tool menu: letting go between tiles leaves it open`, await state(), 'chords open');
+      await page.keyboard.press('Escape');
+      check(`${P} tool menu: Escape closes it`, await state(), 'chords closed');
+      await tapAt(button);
+      await touch('touchStart', chords);
+      await touch('touchMove', metronome);
+      await letGo();
+      check(`${P} tool menu: slides from one tile to another`, await state(), 'metronome closed');
+      await goTab('chords');
+      // Mouse (narrow window) and keyboard.
+      await page.mouse.move(button.x, button.y);
+      await page.mouse.down();
+      await page.mouse.move(metronome.x, metronome.y, { steps: 5 });
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      check(`${P} tool menu: slides with a mouse`, await state(), 'metronome closed');
+      await page.focus('#tool-btn');
+      await page.waitForTimeout(150);
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('ArrowLeft');
+      await page.keyboard.press('Enter');
+      check(`${P} tool menu: keyboard`, `${await state()} ${await page.evaluate(() => document.activeElement.id)}`, 'tuner closed tool-btn');
+      await page.setViewportSize({ width: 320, height: 600 });
+      await page.click('#tool-btn');
+      check(`${P} tool menu: names fit on a 320px screen`, String(await page.$$eval('#tool-tabs button', (bs) => bs.every((b) => b.scrollWidth <= b.clientWidth))), 'true');
+      await page.keyboard.press('Escape');
+      // A phone on its side: still a menu, nothing to scroll sideways.
+      await page.setViewportSize({ width: 844, height: 390 });
+      await page.click('#tool-btn');
+      check(`${P} tool menu: fits a phone on its side`, String(await page.$$eval('#tool-tabs button', (bs) => bs.every((b) => b.getBoundingClientRect().bottom <= innerHeight))), 'true');
+      await page.click('#tab-scales');
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(200);
     }
 
     // Scales: remove F (low E, fret 1), then make A the root (right-click / Set-root mode).
@@ -343,7 +426,7 @@ function settingsHelpers(page) {
     await page.waitForTimeout(150);
 
     // Chords: C major open shape (x32010), then move the D string to fret 3 (F) → C E F G = Cadd11.
-    await page.click('#tab-chords');
+    await goTab('chords');
     await page.waitForTimeout(250);
     check(`${P} chords: default`, await page.textContent('#panel-chords .hero-title'), 'C');
     check(`${P} chords: tab beside the diagram (top string first)`, await page.$$eval('#panel-chords .cb-tab .tab-note text', (t) => t.map((x) => x.textContent).join(' ')), '0 1 0 2 3 x');
@@ -442,7 +525,7 @@ function settingsHelpers(page) {
     await page.waitForTimeout(150);
 
     // Arpeggios: C major open position, tab in playing order, position switch, playback highlight.
-    await page.click('#tab-arpeggios');
+    await goTab('arpeggios');
     await page.waitForTimeout(250);
     check(`${P} arpeggios: title`, (await page.textContent('#panel-arpeggios .hero-title')).trim(), 'C major arpeggio');
     const tabFrets = () => page.$$eval('#panel-arpeggios .tab-note text', (els) => els.map((e) => e.textContent).join(' '));
@@ -520,7 +603,7 @@ function settingsHelpers(page) {
       AudioBufferSourceNode.prototype.stop = function (w) { window.__stops.push([this, w]); return stop.apply(this, arguments); };
     });
     for (const tab of ['scales', 'arpeggios']) {
-      await page.click(`#tab-${tab}`);
+      await goTab(tab);
       await page.waitForTimeout(200);
       await page.evaluate(() => { window.__starts = []; window.__stops = []; });
       await page.click('.now-bar.show .nb-action'); // play
@@ -559,7 +642,7 @@ function settingsHelpers(page) {
       check(`${P} vertical arpeggio: whole neck on request`, String((await board('arpeggios')).h > 900), 'true');
       await page.click('#panel-arpeggios .neck-toggle');
       await page.waitForTimeout(150);
-      await page.click('#tab-chords');
+      await goTab('chords');
       await page.waitForTimeout(150);
       await page.click('#panel-chords .pill[data-id="maj"]'); // C major
       await page.click('#panel-chords [aria-label="Position"] .pill:nth-child(2)');
@@ -569,12 +652,12 @@ function settingsHelpers(page) {
       check(`${P} vertical chord: muted-string marks visible`, String(b.mutesShown >= 1 || !(await page.$$eval('#panel-chords .mute', (m) => m.length))), 'true');
       await shot('chords-vertical');
       await setVertical(false);
-      await page.click('#tab-arpeggios');
+      await goTab('arpeggios');
       await page.waitForTimeout(100);
     }
 
     // Circle of fifths: D Dorian.
-    await page.click('#tab-circle');
+    await goTab('circle');
     await page.waitForTimeout(250);
     check(`${P} circle: wheel is the first section`, String(await page.$eval('#panel-circle', (p) => !!p.firstElementChild.querySelector(':scope > .circle-card'))), 'true');
     await page.click('#panel-circle .pill:has-text("Dorian")');
@@ -607,12 +690,12 @@ function settingsHelpers(page) {
     check(`${P} circle: play bar stays put when scrolled`, String(await barAtBottom()), 'true');
     check(`${P} circle: play bar plays the scale`, await page.textContent('.now-bar.show .nb-action'), '▶ Play scale');
     await shot('circle');
-    await page.click('#tab-trainer');
+    await goTab('trainer');
     await page.waitForTimeout(250);
     check(`${P} trainer: no play bar`, String(await page.$$eval('.now-bar.show', (b) => b.length)), '0');
 
     // Trainer: name mode scoring, fret range, strings, naturals, find mode, saved progress.
-    await page.click('#tab-trainer');
+    await goTab('trainer');
     await page.waitForTimeout(250);
     const trPrompt = () => page.textContent('#panel-trainer .tr-prompt-text');
     check(`${P} trainer: default practice area`, (await page.textContent('#settings-dialog .pill.active')).trim(), 'Open – 12');
@@ -705,7 +788,7 @@ function settingsHelpers(page) {
     await shot('trainer');
 
     // Metronome: one mixed buffer per beat; sixteenths at 120 BPM.
-    await page.click('#tab-metronome');
+    await goTab('metronome');
     await page.waitForTimeout(250);
     // Clicks are generated in code (NAMsayin's formulas): lengths, and edges that start and end at zero (no pops).
     const clicks = await page.evaluate(async () => {
@@ -830,7 +913,7 @@ function settingsHelpers(page) {
     check(`${P} drums: collapses again`, await page.evaluate(() => `${document.querySelector('.dt-body').hidden} ${FS.settings.metronome.drums.open}`), 'true false');
 
     // Tuner: fake mic plays A2 +8 cents.
-    await page.click('#tab-tuner');
+    await goTab('tuner');
     await page.waitForTimeout(250);
     check(`${P} tuner: start label (no emoji)`, (await page.textContent('.tn-start')).trim(), 'Start tuner');
     check(`${P} tuner: mic picker defaults to system`, await page.$eval('.tn-mic', (s) => `${s.value}|${s.options[0].textContent}`), '|System default');
@@ -849,7 +932,7 @@ function settingsHelpers(page) {
     await page.selectOption('.tn-mic', '');
     await page.waitForTimeout(300);
     await shot('tuner');
-    await page.click('#tab-scales');
+    await goTab('scales');
     await page.waitForTimeout(150);
     check(`${P} tuner: mic released on leaving tab`, (await page.textContent('.tn-start')).trim(), /Start tuner/);
     // Practice calendars are for the desktop/Android apps only (tests/android.browser.js covers them).

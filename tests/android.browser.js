@@ -176,6 +176,9 @@ function fakeBridge() {
   await page.evaluate(() => document.getElementById('theme-btn').click());
   check('back closes the theme menu', await page.evaluate(() => [fbAndroidBack(), document.getElementById('theme-menu').hidden].join()), 'true,true');
 
+  await page.tap('#tool-btn');
+  check('back closes the tool menu', await page.evaluate(() => [document.getElementById('tool-tabs').classList.contains('open'), fbAndroidBack(), document.getElementById('tool-tabs').classList.contains('open')].join()), 'true,true,false');
+
   await page.evaluate(() => (FS.showTab('metronome'), document.querySelector('.sub-btn').click()));
   check('back closes the subdivision menu', await page.evaluate(() => [fbAndroidBack(), document.querySelector('.sub-menu').hidden].join()), 'true,true');
 

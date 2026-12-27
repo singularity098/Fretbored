@@ -193,12 +193,22 @@ Script order in `index.html` matters:
 | `js/heatmap.js` | `FS.heatmap(opts)` → `{ el, render() }`: GitHub-style practice calendar (SVG, Sunday on top, weeks fitted to the width — 12…53, ResizeObserver; tap a day to show it in the caption). Also `FS.dayKey(date)`, `FS.pruneDays(obj)` (keeps `FS.HISTORY_DAYS` = 371), `FS.fmtMinutes(secs)`. Used by the Trainer (`stats.days`, notes answered) and Metronome (`metronome.usage`, seconds played) **only when `FS.standalone`** (store.js: `window.fbDesktop` or `window.fbAndroid` exists) — owner: the website's storage isn't durable enough, so it neither shows nor tracks it |
 | `js/about.js` | `FS.setupAbout()`: the About dialog (version-free: what it is, Lunar Magma's logo, the license, the repository — the only GitHub link in the app, owner), opened from `#about-btn` at the bottom of Settings |
 | `js/pitch.js` | `FS.pitch` — McLeod pitch detector with FFT autocorrelation (pure, unit-tested) |
-| `js/app.js` | Tabs (`FS.showTab(tab, from?)`), theme, startup, header pop-up menus (`popupMenu`, also `FS.popupMenu` for the metronome's subdivisions: colour theme + style picker), `FS.setupSettings(ensureInit)` at startup, phone swipe between tabs (`setupSwipe`: the panel follows the finger once the move is clearly sideways — a non-passive `touchmove` then cancels page scroll — and on release slides off (past 30% width or a quick flick) or springs back; rubber-band at the first/last tab; ignores gestures starting on sideways-scrolling elements, inputs, dialogs or `[data-noswipe]`). Tabs are initialised lazily on first view |
+| `js/app.js` | Tabs (`FS.showTab(tab, from?)`), theme, startup, header pop-up menus (`popupMenu`, also `FS.popupMenu` for the metronome's subdivisions: colour theme + style picker), `FS.setupSettings(ensureInit)` at startup, the phone tool menu (`setupToolMenu`, see "Phone tool menu"), phone swipe between tabs (`setupSwipe`: the panel follows the finger once the move is clearly sideways — a non-passive `touchmove` then cancels page scroll — and on release slides off (past 30% width or a quick flick) or springs back; rubber-band at the first/last tab; ignores gestures starting on sideways-scrolling elements, inputs, dialogs or `[data-noswipe]`). Tabs are initialised lazily on first view |
 | `css/style.css` | All styles; colours are CSS variables on `:root` (Dark) and one `:root[data-theme='…']` block per app theme |
 
 Events: `fretboard` (any fretboard setting or tuning changed → re-render), `tab` (tab switched),
 `scales:set` (Circle → Scales hand-off).
 The guitar settings and the moved tab options are in the Settings dialog (`#settings-dialog`, opened by `#settings-btn`). It is modal: open it to change them and close it (`.settings-head .icon-btn`) before clicking the tabs.
+
+Phone tool menu (owner, 2026-12-27; no sideways-scrolling tab bar): at `max-width: 1020px` — where the seven tabs stop
+fitting, so also a phone on its side; not the 760px of the other phone rules — `.brand` is hidden, `#tool-btn` shows the
+current tool (icon + name cloned from its tab button by `showTab`) and the same `.tabs` nav becomes a panel of tiles
+(`.open`), with `#tool-shade` over the page. Both ways to choose must keep working (owner): tap then tap, and
+press–slide–release. It opens on press; touch events (not pointer events, see the Firefox quirk) drive the button and the
+tiles with `preventDefault`, so no click follows; mouse/pen use captured pointer events; a bare click (keyboard, screen
+reader, Android's back button) toggles it. Chrome drops the click of a tap made while the page still coasts from a swipe,
+another reason the tiles act on touch. Tests on a narrow page must open `#tool-btn` before clicking `#tab-…`. A new tab
+needs a `.tab-icon` SVG in its button; the tile grid is 4 + 3.
 
 Layout rule (owner): wherever a fretboard appears, its card (`.board-card`) is the first section of
 the tab — each tab does `panel.prepend(panel.querySelector('.board-card'))`. Same for the circle of

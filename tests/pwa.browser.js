@@ -88,6 +88,7 @@ const server = http.createServer((req, res) => {
   await page.reload();
   await page.waitForTimeout(300);
   check('offline: app loads', (await page.textContent('#panel-scales .hero-title')).trim(), /Major/);
+  await page.click('#tool-btn');
   await page.click('#tab-arpeggios');
   await page.waitForTimeout(200);
   check('offline: arpeggios tab works', (await page.textContent('#panel-arpeggios .hero-title')).trim(), 'C major arpeggio');
