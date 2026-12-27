@@ -16,7 +16,7 @@ Guitar and bass practice in the browser: scales, chords, arpeggios, circle of fi
 - App colour themes: Dark (default), Light, AMOLED Black, Dracula, Solarized, Tokyo Night and Catppuccin Latte / Frappé / Macchiato / Mocha — pick one from the palette button at the top.
 - App styles for the note dots, buttons and tabs, combined with any colour theme: Ring (default: dark dots with a coloured ring), Classic (filled dots) and Target — in the same palette menu.
 - **Settings** (⚙ at the top): the guitar settings, arpeggio direction and speed, the Trainer's game, frets, quiz strings and options, the metronome's click sound, volumes and visual sync — and backup: export everything (settings, custom tunings, Trainer history and streak) to a file and import it on another device.
-- On phones, the name of the current tool at the top (in the middle of the header) opens a menu of all seven: tap it and then a tool, or press, slide to a tool and let go.
+- On phones, the name of the current tool at the top (between the name and the buttons) opens a menu of all seven: tap it and then a tool, or press, slide to a tool and let go.
 - On phones, swipe the page left or right to move between tabs — the page follows your finger.
 
 ## Downloads
