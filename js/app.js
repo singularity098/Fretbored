@@ -159,9 +159,8 @@
       panel.classList.toggle('slide-next', on && from === 'next');
       panel.classList.toggle('slide-prev', on && from === 'prev');
       if (on) {
-        // The phone header's button wears the current tool's icon and name.
-        const now = document.querySelector('#tool-btn .tool-now');
-        now.replaceChildren(...[...btn.childNodes].map((n) => n.cloneNode(true)));
+        // The phone header's button wears the current tool's name.
+        document.querySelector('#tool-btn .tool-now').textContent = btn.textContent;
         document.getElementById('tool-btn').setAttribute('aria-label', `${btn.textContent}, choose a tool`);
       }
     }
@@ -172,10 +171,10 @@
   };
 
   /*
-   * Phones: the tabs are a menu of tiles under the header's tool button (css: .tool-btn, .tabs.open).
-   * Two ways to choose, both from the same press: tap the button and then a tile, or press, slide to
-   * a tile and let go. The menu opens as soon as the button is pressed. Letting go on the button or
-   * in a gap between tiles leaves it open; letting go outside it closes it without choosing.
+   * Phones: the tabs are a one-column menu under the header's tool button (css: .tool-btn, .tabs.open).
+   * Two ways to choose, both from the same press: tap the button and then a row, or press, slide to
+   * a row and let go. The menu opens as soon as the button is pressed. Letting go on the button or
+   * in a gap between rows leaves it open; letting go outside it closes it without choosing.
    */
   function setupToolMenu() {
     const btn = document.getElementById('tool-btn');
@@ -189,9 +188,9 @@
       menu.classList.toggle('open', on);
       shade.hidden = !on;
       btn.setAttribute('aria-expanded', String(on));
-      if (!on && hadFocus) btn.focus({ preventScroll: true }); // the tiles are gone now
+      if (!on && hadFocus) btn.focus({ preventScroll: true }); // the rows are gone now
     };
-    const setHot = (tile) => menu.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', b === tile));
+    const setHot = (row) => menu.querySelectorAll('button').forEach((b) => b.classList.toggle('hot', b === row));
     const at = (x, y) => document.elementFromPoint(x, y);
 
     const begin = (x, y) => {
@@ -214,9 +213,9 @@
       setHot(null);
       if (!moved) return setOpen(!wasOpen);
       const el = at(x, y);
-      const tile = el && el.closest('#tool-tabs button');
-      if (tile) FS.showTab(tile.dataset.tab);
-      if (tile || !el || !el.closest('#tool-tabs, #tool-btn')) setOpen(false);
+      const row = el && el.closest('#tool-tabs button');
+      if (row) FS.showTab(row.dataset.tab);
+      if (row || !el || !el.closest('#tool-tabs, #tool-btn')) setOpen(false);
     };
     const cancel = () => {
       if (!press) return;
@@ -227,7 +226,7 @@
 
     // Touch events rather than pointer events: Firefox for Android can send pointercancel during a
     // long press. preventDefault keeps its long-press gesture and the click after a tap away.
-    // The tiles take touches the same way, so a finger can also slide from one tile to another (and
+    // The rows take touches the same way, so a finger can also slide from one row to another (and
     // Chrome swallows the click of a tap that comes while the page is still coasting from a swipe).
     for (const el of [btn, menu]) {
       el.addEventListener('touchstart', (e) => {
@@ -236,7 +235,7 @@
         const { clientX: x, clientY: y } = e.touches[0];
         begin(x, y);
         if (el === menu) {
-          press.moved = true; // already on the tiles: what is under the finger counts at once
+          press.moved = true; // already on the list: what is under the finger counts at once
           move(x, y);
         }
       }, { passive: false });

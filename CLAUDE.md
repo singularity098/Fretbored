@@ -202,13 +202,15 @@ The guitar settings and the moved tab options are in the Settings dialog (`#sett
 
 Phone tool menu (owner, 2026-12-27; no sideways-scrolling tab bar): at `max-width: 1020px` — where the seven tabs stop
 fitting, so also a phone on its side; not the 760px of the other phone rules — `.brand` is hidden, `#tool-btn` shows the
-current tool (icon + name cloned from its tab button by `showTab`) and the same `.tabs` nav becomes a panel of tiles
-(`.open`), with `#tool-shade` over the page. Both ways to choose must keep working (owner): tap then tap, and
+current tool's name (copied from its tab button by `showTab`) and the same `.tabs` nav becomes a one-column list
+(`.open`; the desktop bar's look, pill on the current tool, no icons, button and rows both 16px — owner, who replaced a
+grid of icon tiles), with `#tool-shade` over the page. Both ways to choose must keep working (owner): tap then tap, and
 press–slide–release. It opens on press; touch events (not pointer events, see the Firefox quirk) drive the button and the
-tiles with `preventDefault`, so no click follows; mouse/pen use captured pointer events; a bare click (keyboard, screen
+rows with `preventDefault`, so no click follows; mouse/pen use captured pointer events; a bare click (keyboard, screen
 reader, Android's back button) toggles it. Chrome drops the click of a tap made while the page still coasts from a swipe,
-another reason the tiles act on touch. Tests on a narrow page must open `#tool-btn` before clicking `#tab-…`. A new tab
-needs a `.tab-icon` SVG in its button; the tile grid is 4 + 3.
+another reason the rows act on touch. Tests on a narrow page must open `#tool-btn` before clicking `#tab-…`. A new tab
+must still fit: the list can't scroll under a finger
+(shorter rows under 480px of height, for a phone on its side).
 
 Layout rule (owner): wherever a fretboard appears, its card (`.board-card`) is the first section of
 the tab — each tab does `panel.prepend(panel.querySelector('.board-card'))`. Same for the circle of

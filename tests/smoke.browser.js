@@ -270,7 +270,9 @@ function settingsHelpers(page) {
       await tapAt(button);
       check(`${P} tool menu: a tap opens it and leaves it open`, await state(), 'scales open');
       const outside = await page.$$eval('#tool-tabs button', (bs) => bs.filter((b) => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || b.scrollWidth > b.clientWidth; }).length);
-      check(`${P} tool menu: every tile fits on the screen`, String(outside), '0');
+      check(`${P} tool menu: every row fits on the screen`, String(outside), '0');
+      const columns = await page.$$eval('#tool-tabs button', (bs) => new Set(bs.map((b) => b.getBoundingClientRect().left)).size);
+      check(`${P} tool menu: one column`, String(columns), '1');
       await tapAt(await mid('#tab-tuner'));
       check(`${P} tool menu: tapping a tile opens the tool`, `${await state()} ${(await page.innerText('#tool-btn')).trim()}`, 'tuner closed Tuner');
       await tapAt(button);
@@ -289,10 +291,10 @@ function settingsHelpers(page) {
       await tapAt(button); // open it to measure the tiles
       const chords = await mid('#tab-chords');
       const metronome = await mid('#tab-metronome');
-      const gap = await page.evaluate(() => { const a = document.getElementById('tab-scales').getBoundingClientRect(); const b = document.getElementById('tab-chords').getBoundingClientRect(); return { x: (a.right + b.left) / 2, y: a.top + 40 }; });
+      const gap = await page.evaluate(() => { const a = document.getElementById('tab-scales').getBoundingClientRect(); const b = document.getElementById('tab-chords').getBoundingClientRect(); return { x: a.left + 40, y: (a.bottom + b.top) / 2 }; });
       await tapAt(button);
       await slide(metronome);
-      check(`${P} tool menu: sliding marks the tile under the finger, page stays put`, `${await page.$$eval('#tool-tabs .hot', (b) => b.map((x) => x.dataset.tab).join())} ${await state()} ${await shift('tuner')}`, 'metronome tuner open 0');
+      check(`${P} tool menu: sliding marks the row under the finger, page stays put`, `${await page.$$eval('#tool-tabs .hot', (b) => b.map((x) => x.dataset.tab).join())} ${await state()} ${await shift('tuner')}`, 'metronome tuner open 0');
       await letGo();
       check(`${P} tool menu: letting go on a tile opens the tool`, `${await state()} ${await page.$$eval('#tool-tabs .hot', (b) => b.length)}`, 'metronome closed 0');
       await slide(chords, 0);

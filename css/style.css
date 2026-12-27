@@ -377,9 +377,7 @@ button { cursor: pointer; }
   box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-2) 30%, transparent);
 }
 
-.tab-icon, .tool-chevron { width: 22px; height: 22px; flex: none; display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.tab-icon .f { fill: currentColor; stroke: none; }
-.tool-btn, .tool-shade, .tabs .tab-icon { display: none; }
+.tool-btn, .tool-shade { display: none; }
 
 .top-actions { grid-area: actions; display: flex; gap: 6px; align-items: center; }
 
@@ -1141,7 +1139,7 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
   .circle-card .circle-svg { max-width: 520px; }
 }
 
-/* Where the seven tabs don't fit in the header (phones, either way up), they are a menu of tiles under a
+/* Where the seven tabs don't fit in the header (phones, either way up), they are a one-column menu under a
    button naming the current tool, so nothing scrolls sideways (setupToolMenu in app.js). */
 @media (max-width: 1020px) {
   .topbar {
@@ -1153,34 +1151,31 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
   }
   .brand { display: none; }
   .tool-btn {
-    grid-area: tool; justify-self: start; display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 12px 0 10px;
-    border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--text);
-    font-size: 20px; font-weight: 750; white-space: nowrap;
+    grid-area: tool; justify-self: start; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 20px;
+    border: 1px solid var(--border-strong); border-radius: 999px; background: var(--surface); color: var(--text);
+    font-size: 16px; font-weight: 600; white-space: nowrap;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
   .tool-btn[aria-expanded='true'] { background: var(--surface-3); }
-  .tool-now { display: flex; align-items: center; gap: 9px; }
-  .tool-now .tab-icon { color: var(--accent-text); }
-  .tool-chevron { width: 16px; height: 16px; stroke-width: 2.4; }
+  .tool-chevron { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .tool-btn[aria-expanded='true'] .tool-chevron { transform: rotate(180deg); }
-  .tool-now .long, .tabs .long { display: none; }
   .tool-shade { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(5, 6, 9, 0.55); }
+  /* The list: the desktop tab bar stood on end, with its pill on the current tool. */
   .tabs { display: none; }
   .tabs.open {
-    position: absolute; top: calc(100% + 6px); left: max(12px, env(safe-area-inset-left)); width: min(440px, calc(100vw - 24px));
-    display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; padding: 12px;
-    border-color: var(--border-strong); border-radius: 18px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    position: absolute; top: calc(100% + 6px); left: max(12px, env(safe-area-inset-left)); width: min(240px, calc(100vw - 24px));
+    display: flex; flex-direction: column; gap: 4px; padding: 6px;
+    border-color: var(--border-strong); border-radius: 28px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
     touch-action: none; user-select: none; -webkit-user-select: none;
   }
-  .tabs .tab-icon { display: block; }
-  .tabs button {
-    grid-column: span 4; min-height: 76px; padding: 8px 2px; display: grid; place-items: center; align-content: center; gap: 7px;
-    border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); font-size: 13px;
+  .tabs button { flex: none; min-height: 44px; padding: 0 16px; text-align: left; font-size: 16px; }
+  /* A phone on its side: shorter rows, so that all seven still fit (the list can't scroll under a finger). */
+  @media (max-height: 480px) {
+    .tabs.open { gap: 2px; }
+    .tabs button { min-height: 36px; }
   }
-  .tabs button:nth-child(-n + 4) { grid-column: span 3; }
-  @media (max-width: 359px) { .tabs button { font-size: 11.5px; letter-spacing: -0.02em; } }
-  /* The tile under the finger while sliding: letting go here opens it. */
-  .tabs button.hot { background: var(--surface-3) !important; color: var(--text) !important; border-color: var(--accent-2) !important; box-shadow: 0 0 0 2px var(--accent-2) !important; }
+  /* The row under the finger while sliding: letting go here opens it. */
+  .tabs button.hot { background: var(--surface-3) !important; color: var(--text) !important; box-shadow: 0 0 0 2px var(--accent-2) !important; }
 }
 
 @media (max-width: 760px) {
