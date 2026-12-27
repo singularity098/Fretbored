@@ -202,10 +202,10 @@ Events: `fretboard` (any fretboard setting or tuning changed → re-render), `ta
 The guitar settings and the moved tab options are in the Settings dialog (`#settings-dialog`, opened by `#settings-btn`). It is modal: open it to change them and close it (`.settings-head .icon-btn`) before clicking the tabs.
 
 Phone tool menu (owner, 2026-12-27; no sideways-scrolling tab bar): at `max-width: 1020px` — where the seven tabs stop
-fitting, so also a phone on its side; not the 760px of the other phone rules — the header is `.brand` (icon and wordmark
-stay, owner), `#tool-btn`, actions. Narrow phones: smaller sizes under 480px, the wordmark is what shrinks when the
-Install button also shows, and under 400px `.tool-extra` cuts "Circle of Fifths" to "Circle". `#tool-btn` has an
-accent-gradient ring and glow in every style (owner: show the current tool more prominently) and shows the current
+fitting, so also a phone on its side; not the 760px of the other phone rules — the header is `.brand` (the icon),
+`#tool-btn` in the middle of the page (equal side columns; it only moves off centre if the Install button needs the
+room), actions. `#tool-btn` looks exactly like a selected tab in every style (owner: no effect of its own — it is in
+the selected-tab selectors in style.css; a glow of its own was rejected) and shows the current
 tool's name (copied from its tab button by `showTab`), and the same `.tabs` nav becomes a one-column list
 (`.open`, placed under the button by `setOpen`; the desktop bar's look, pill on the current tool, no icons, button and rows both 16px — owner, who replaced a
 grid of icon tiles), with `#tool-shade` over the page. Both ways to choose must keep working (owner): tap then tap, and
@@ -233,9 +233,8 @@ The app icon (`assets/icon.svg`, owner's pick from a set of mock-ups) is a fretb
 dots spell an F — dark dots with violet rings and a coral root ring top-left (the Ring style and the Dark theme's dot colours). It is duplicated
 inline in `index.html` as the favicon data URI and the header `.logo` SVG, and as
 `assets/icon-maskable.svg` (same artwork scaled 0.78 into the safe zone) + the PNGs in `assets/icons/` —
-keep them all in sync. The header name is the `.wordmark` SVG: "Fret" + "bored" set in Audiowide (SIL OFL)
-and converted to two paths (`.wm-fret` → `--text`, `.wm-bored` → `--accent-2`) because the app can't
-load fonts; `tools/make-wordmark.py` regenerates the paths (dev-time only, needs fontTools + the TTF).
+keep them all in sync. The header shows only the icon, no name (owner, 2026-12-27; the Audiowide wordmark is gone,
+also on desktop). The tabs are centred on the page by equal `1fr` side columns.
 
 App colour themes: `THEMES` in `app.js` (id, name, swatch colours; the first swatch colour is the
 browser `theme-color`) + a `:root[data-theme='id']` block of variables in `style.css`. Each theme sets its own

@@ -316,7 +316,8 @@ button { cursor: pointer; }
   top: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  /* Equal sides, so the tabs sit in the middle of the page. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   grid-template-areas: 'brand tabs actions';
   align-items: center;
   gap: 16px;
@@ -329,20 +330,11 @@ button { cursor: pointer; }
 
 .brand {
   grid-area: brand;
+  justify-self: start;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 19px;
-  letter-spacing: -0.01em;
-  font-weight: 600;
+  border-radius: 10px;
 }
-/* Wordmark: Audiowide glyphs converted to SVG paths (no web fonts at runtime) */
-.wordmark { height: 19px; width: auto; flex: none; display: block; }
-.wm-fret { fill: var(--text); }
-.wm-bored { fill: var(--accent-2); }
-.logo { width: 30px; height: 30px; flex: none; }
+.logo { width: 38px; height: 38px; display: block; }
 
 .tabs {
   grid-area: tabs;
@@ -371,7 +363,8 @@ button { cursor: pointer; }
   transition: background 0.2s, color 0.2s;
 }
 .tabs button:hover { color: var(--text); }
-.tabs button[aria-selected='true'] {
+.tabs button[aria-selected='true'],
+.topbar .tool-btn { /* the phone's button for the current tool: the same pill */
   color: var(--on-accent);
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   box-shadow: 0 4px 14px color-mix(in srgb, var(--accent-2) 30%, transparent);
@@ -379,7 +372,7 @@ button { cursor: pointer; }
 
 .tool-btn, .tool-shade { display: none; }
 
-.top-actions { grid-area: actions; display: flex; gap: 6px; align-items: center; }
+.top-actions { grid-area: actions; justify-self: end; display: flex; gap: 6px; align-items: center; }
 
 .icon-btn {
   display: inline-grid;
@@ -1143,30 +1136,19 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
    button naming the current tool, beside the logo, so nothing scrolls sideways (setupToolMenu in app.js). */
 @media (max-width: 1020px) {
   .topbar {
-    grid-template-columns: minmax(0, max-content) 1fr auto;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
     grid-template-areas: 'brand tool actions';
     gap: 10px;
     padding-top: max(10px, env(safe-area-inset-top));
     padding-bottom: 10px;
   }
-  .brand { min-width: 0; }
-  .wordmark { flex: 0 1 auto; width: 139px; min-width: 0; }
   .tool-btn {
     position: relative;
-    grid-area: tool; justify-self: start; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 20px;
-    border: 1px solid transparent; border-radius: 999px; background: var(--surface); color: var(--text);
+    grid-area: tool; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 20px;
+    border: 0; border-radius: 999px;
     font-size: 16px; font-weight: 600; white-space: nowrap;
     touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
   }
-  /* It names the current tool, so it is ringed in the theme's accent gradient like a selected tab. */
-  .tool-btn::after {
-    content: ''; position: absolute; inset: -1px; border-radius: inherit; padding: 2px; pointer-events: none;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
-    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  }
-  .tool-btn:not(:focus-visible) { box-shadow: 0 0 12px color-mix(in srgb, var(--accent-2) 45%, transparent); }
-  .tool-btn[aria-expanded='true'] { background: var(--surface-3); }
   .tool-chevron { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
   .tool-btn[aria-expanded='true'] .tool-chevron { transform: rotate(180deg); }
   .tool-shade { display: block; position: fixed; inset: 0; z-index: 19; background: rgba(5, 6, 9, 0.55); }
@@ -1219,19 +1201,13 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
   .beat-dot { width: 42px; height: 42px; }
 }
 
-/* Narrow phones: a smaller wordmark and tool button, so that logo, tool and buttons share one row. */
+/* Narrow phones: tighter, so that the tool button stays in the middle. */
 @media (max-width: 480px) {
   .topbar { gap: 6px; padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
-  .brand { gap: 6px; }
-  .logo { width: 28px; height: 28px; }
-  .wordmark { width: 103px; height: 14px; }
-  .tool-btn { gap: 5px; padding: 0 9px 0 12px; font-size: 15px; }
-  .tool-chevron { width: 14px; height: 14px; }
   .top-actions { gap: 4px; }
   .top-actions .icon-btn { width: 36px; }
   .top-actions .install-btn { padding: 7px 9px; }
 }
-@media (max-width: 400px) { .tool-extra { display: none; } } /* "Circle of Fifths" is just "Circle" */
 
 /* Metronome subdivision menu: drawn notes in front of each name */
 .sub-picker { position: relative; }
@@ -1300,22 +1276,24 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
 
 /* Ring and Target keep their shapes but take Classic's accent gradient: a ring drawn by a masked
  * pseudo-element (a gradient border can't be a box-shadow). --ring-w sets its width. */
-:root[data-style='ring'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary, .seg button.active),
-:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary) { position: relative; }
-:root[data-style='ring'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary, .seg button.active)::after,
-:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary)::after {
+:root[data-style='ring'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary, .seg button.active),
+:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary) { position: relative; }
+:root[data-style='ring'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary, .seg button.active)::after,
+:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary)::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit; padding: var(--ring-w, 2px); pointer-events: none;
   background: linear-gradient(135deg, var(--accent), var(--accent-2));
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
 }
 
+:root[data-style] .topbar .tool-btn:focus-visible { box-shadow: var(--focus); }
+
 /* ---- Ring: dark dots with a coloured ring and label; active buttons and tabs outlined in the accent gradient */
 :root[data-style='ring'] :is(.fretboard .note .dot, .cb-dot) { fill: var(--ring-fill); stroke: var(--dot); stroke-width: 2.5; }
 :root[data-style='ring'] :is(.fretboard .note.root .dot, .cb-dot.root) { stroke-width: 3.5; }
 :root[data-style='ring'] .fretboard .note text { fill: color-mix(in srgb, var(--dot) 80%, white); }
 :root[data-style='ring'] .fretboard .note.faint .dot { opacity: 0.6; stroke-width: 1.5; }
-:root[data-style='ring'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary) {
+:root[data-style='ring'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary) {
   background: var(--bg); color: var(--accent-text); border-color: transparent; box-shadow: none;
 }
 :root[data-style='ring'] .seg button.active { --ring-w: 1.5px; background: var(--bg); box-shadow: none; }
@@ -1340,10 +1318,10 @@ dialog::backdrop { background: rgba(5, 8, 14, 0.6); backdrop-filter: blur(3px); 
 :root[data-style='halo'] .fretboard .note:not(.faint) .halo { display: inline; opacity: 0.95; stroke-width: 2; }
 :root[data-style='halo'] .fretboard .note.root .halo { stroke-width: 3; }
 :root[data-style='halo'] .cb-dot.root { stroke: var(--dot); stroke-width: 2; }
-:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary) {
+:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary) {
   background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--on-accent); border-color: transparent; box-shadow: none;
 }
-:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .pill.active, .btn.primary)::after { inset: 2px; background: var(--bg); }
+:root[data-style='halo'] :is(.tabs button[aria-selected='true'], .tool-btn, .pill.active, .btn.primary)::after { inset: 2px; background: var(--bg); }
 :root[data-style='halo'] .switch input:checked + .slider { background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: inset 0 0 0 2px var(--bg); }
 :root[data-style='halo'] .beat-dot.on span { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
 :root[data-style='halo'] .beat-dot.on:is([data-level='2'], [data-level='1']) span { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-2); }

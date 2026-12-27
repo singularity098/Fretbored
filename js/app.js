@@ -160,9 +160,7 @@
       panel.classList.toggle('slide-prev', on && from === 'prev');
       if (on) {
         // The phone header's button wears the current tool's name.
-        // The longest name is cut short on narrow phones (.tool-extra).
-        const [first, ...extra] = btn.textContent.split(/(?= of )/);
-        document.querySelector('#tool-btn .tool-now').replaceChildren(first, ...extra.map((t) => FS.h('span', { class: 'tool-extra' }, t)));
+        document.querySelector('#tool-btn .tool-now').textContent = btn.textContent;
         document.getElementById('tool-btn').setAttribute('aria-label', `${btn.textContent}, choose a tool`);
       }
     }
@@ -188,9 +186,12 @@
     const setOpen = (on) => {
       const hadFocus = menu.contains(document.activeElement);
       menu.classList.toggle('open', on);
-      // Under the button, as far as the page's edge allows (no effect on the desktop bar, which
+      // Centred under the button, within the page's edges (no effect on the desktop bar, which
       // isn't positioned).
-      if (on) menu.style.left = `${Math.max(12, Math.min(btn.offsetLeft, btn.offsetParent.clientWidth - menu.offsetWidth - 12))}px`;
+      if (on) {
+        const left = btn.offsetLeft + (btn.offsetWidth - menu.offsetWidth) / 2;
+        menu.style.left = `${Math.max(12, Math.min(left, btn.offsetParent.clientWidth - menu.offsetWidth - 12))}px`;
+      }
       shade.hidden = !on;
       btn.setAttribute('aria-expanded', String(on));
       if (!on && hadFocus) btn.focus({ preventScroll: true }); // the rows are gone now

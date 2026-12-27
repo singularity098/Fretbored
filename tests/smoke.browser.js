@@ -259,16 +259,17 @@ function settingsHelpers(page) {
       check(`${P} page never scrolls sideways`, String(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), 'true');
       await page.evaluate(() => window.scrollTo(0, 0));
 
-      // The header's one row: logo, tool button, buttons, also with the longest name on a narrow phone.
+      // The header's one row: icon, tool button in the middle, buttons, also with the longest name on a narrow phone.
       const size = page.viewportSize();
       await page.evaluate(() => FS.showTab('circle'));
       for (const width of [360, 390, 412]) {
         await page.setViewportSize({ width, height: size.height });
         const row = await page.evaluate(() => {
-          const [logo, name, tool, actions] = ['.logo', '.wordmark', '#tool-btn', '.top-actions'].map((s) => document.querySelector(s).getBoundingClientRect());
-          return logo.width > 0 && name.width > 80 && name.right <= tool.left && tool.right <= actions.left && actions.right <= innerWidth;
+          const [logo, tool, actions] = ['.logo', '#tool-btn', '.top-actions'].map((s) => document.querySelector(s).getBoundingClientRect());
+          const centred = Math.abs((tool.left + tool.right) / 2 - innerWidth / 2) <= 1;
+          return logo.width > 0 && logo.right <= tool.left && tool.right <= actions.left && actions.right <= innerWidth && centred;
         });
-        check(`${P} header at ${width}px: logo, tool and buttons side by side`, String(row), 'true');
+        check(`${P} header at ${width}px: icon, centred tool button, buttons`, String(row), 'true');
       }
       await page.setViewportSize(size);
       await page.evaluate(() => FS.showTab('scales'));
