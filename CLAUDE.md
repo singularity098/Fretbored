@@ -60,6 +60,7 @@ with user-visible changes — the owner asked for that.
 - **Page code** (`pageMain` in preload.js) runs in the page's world via `contextBridge.executeInMainWorld`, before
   the app's scripts; it talks to main.js only through `window.fbDesktop` (contextIsolation + sandbox on, no Node in
   the page). It: wraps `Storage.prototype.setItem` so every write of `fretbored:v1` also goes to the settings file;
+  blurs the header logo, which Chromium focuses when the window opens (a box round it);
   zoom keys (Ctrl +/=/−/0, Ctrl+wheel with touchpad pinch accumulated; main.js applies `setZoomFactor`, saves it);
   themed `::-webkit-scrollbar`s; Settings → Backup note with the file path and a "Desktop app" section (Native
   Wayland, Show frame rate); the frame-rate overlay (Ctrl+Shift+F: rAF fps/worst/graph + screen Hz, Electron/Chromium
@@ -201,9 +202,12 @@ Events: `fretboard` (any fretboard setting or tuning changed → re-render), `ta
 The guitar settings and the moved tab options are in the Settings dialog (`#settings-dialog`, opened by `#settings-btn`). It is modal: open it to change them and close it (`.settings-head .icon-btn`) before clicking the tabs.
 
 Phone tool menu (owner, 2026-12-27; no sideways-scrolling tab bar): at `max-width: 1020px` — where the seven tabs stop
-fitting, so also a phone on its side; not the 760px of the other phone rules — `.brand` is hidden, `#tool-btn` shows the
-current tool's name (copied from its tab button by `showTab`) and the same `.tabs` nav becomes a one-column list
-(`.open`; the desktop bar's look, pill on the current tool, no icons, button and rows both 16px — owner, who replaced a
+fitting, so also a phone on its side; not the 760px of the other phone rules — the header is `.brand` (icon and wordmark
+stay, owner), `#tool-btn`, actions. Narrow phones: smaller sizes under 480px, the wordmark is what shrinks when the
+Install button also shows, and under 400px `.tool-extra` cuts "Circle of Fifths" to "Circle". `#tool-btn` has an
+accent-gradient ring and glow in every style (owner: show the current tool more prominently) and shows the current
+tool's name (copied from its tab button by `showTab`), and the same `.tabs` nav becomes a one-column list
+(`.open`, placed under the button by `setOpen`; the desktop bar's look, pill on the current tool, no icons, button and rows both 16px — owner, who replaced a
 grid of icon tiles), with `#tool-shade` over the page. Both ways to choose must keep working (owner): tap then tap, and
 press–slide–release. It opens on press; touch events (not pointer events, see the Firefox quirk) drive the button and the
 rows with `preventDefault`, so no click follows; mouse/pen use captured pointer events; a bare click (keyboard, screen

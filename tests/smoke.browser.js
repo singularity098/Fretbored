@@ -259,6 +259,20 @@ function settingsHelpers(page) {
       check(`${P} page never scrolls sideways`, String(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), 'true');
       await page.evaluate(() => window.scrollTo(0, 0));
 
+      // The header's one row: logo, tool button, buttons, also with the longest name on a narrow phone.
+      const size = page.viewportSize();
+      await page.evaluate(() => FS.showTab('circle'));
+      for (const width of [360, 390, 412]) {
+        await page.setViewportSize({ width, height: size.height });
+        const row = await page.evaluate(() => {
+          const [logo, name, tool, actions] = ['.logo', '.wordmark', '#tool-btn', '.top-actions'].map((s) => document.querySelector(s).getBoundingClientRect());
+          return logo.width > 0 && name.width > 80 && name.right <= tool.left && tool.right <= actions.left && actions.right <= innerWidth;
+        });
+        check(`${P} header at ${width}px: logo, tool and buttons side by side`, String(row), 'true');
+      }
+      await page.setViewportSize(size);
+      await page.evaluate(() => FS.showTab('scales'));
+
       // Tool menu: tap the button then a tile, or press, slide to a tile and let go.
       const mid = (sel) => page.$eval(sel, (el) => { const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
       const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ ...p, id: 1 }] : [] });

@@ -115,6 +115,14 @@ function pageMain(D) {
     api.closedOk();
   });
 
+  // Chromium gives the first link, the header logo, the keyboard focus when the window opens,
+  // which draws a highlight box around it. Undo that; focus moved by a key or a click stays.
+  let used = false;
+  for (const ev of ['keydown', 'pointerdown']) window.addEventListener(ev, () => (used = true), true);
+  window.addEventListener('focusin', (e) => {
+    if (!used && e.target.matches('.brand')) e.target.blur();
+  }, true);
+
   /* ---------------------------------------------------------------- Zoom */
 
   // Ctrl + / Ctrl − / Ctrl 0 and Ctrl+wheel, in the steps browsers use. main.js applies the

@@ -80,6 +80,9 @@ const geometry = (id) => {
   ok(viewTop > 0, 'page view is laid out');
   ok(await page.evaluate(() => typeof window.require === 'undefined' && typeof window.process === 'undefined'), 'page has no Node access');
 
+  await sleep(500);
+  ok(await page.evaluate(() => !document.activeElement.matches('.brand')), 'the logo has no focus box at launch');
+
   // Settings go to the gzipped file.
   await page.evaluate(() => {
     FS.settings.theme = 'light';

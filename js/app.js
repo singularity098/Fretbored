@@ -160,7 +160,9 @@
       panel.classList.toggle('slide-prev', on && from === 'prev');
       if (on) {
         // The phone header's button wears the current tool's name.
-        document.querySelector('#tool-btn .tool-now').textContent = btn.textContent;
+        // The longest name is cut short on narrow phones (.tool-extra).
+        const [first, ...extra] = btn.textContent.split(/(?= of )/);
+        document.querySelector('#tool-btn .tool-now').replaceChildren(first, ...extra.map((t) => FS.h('span', { class: 'tool-extra' }, t)));
         document.getElementById('tool-btn').setAttribute('aria-label', `${btn.textContent}, choose a tool`);
       }
     }
@@ -186,6 +188,9 @@
     const setOpen = (on) => {
       const hadFocus = menu.contains(document.activeElement);
       menu.classList.toggle('open', on);
+      // Under the button, as far as the page's edge allows (no effect on the desktop bar, which
+      // isn't positioned).
+      if (on) menu.style.left = `${Math.max(12, Math.min(btn.offsetLeft, btn.offsetParent.clientWidth - menu.offsetWidth - 12))}px`;
       shade.hidden = !on;
       btn.setAttribute('aria-expanded', String(on));
       if (!on && hadFocus) btn.focus({ preventScroll: true }); // the rows are gone now
@@ -279,7 +284,9 @@
       setOpen(false);
     });
     // Turned sideways or resized to where the tabs fit in the header again.
-    window.addEventListener('resize', () => isOpen() && !btn.offsetParent && setOpen(false));
+    window.addEventListener('resize', () => {
+      if (isOpen()) setOpen(!!btn.offsetParent);
+    });
   }
 
   /*
