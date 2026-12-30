@@ -12,4 +12,4 @@ Notes for Claude working on this project. See `README.md` for what the project i
 - This is a solo project: branches and PRs add very little here and create unwanted overhead.
 - The APK is signed with the release key from the repository secrets (`ANDROID_KEYSTORE_BASE64`,
   `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), decoded by the
-  workflow; never commit a keystore (owner, 2026-12-23: a key used to be committed).
+  workflow.
